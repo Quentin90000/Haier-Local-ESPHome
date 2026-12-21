@@ -4,6 +4,12 @@ Connecter un appareil Haier à Home Assistant sans passer par le cloud, qu'il so
 
 **Pour commencer : [guide de montage pas à pas avec schémas, câblage et mise en service](MONTAGE.md).**
 
+## Avertissement et responsabilité
+
+Ce projet est personnel, indépendant de Haier et fourni en l'état, sans garantie de fonctionnement, de compatibilité ou d'absence de dommages. Toute reproduction, adaptation, installation ou utilisation s'effectue sous la responsabilité de la personne qui la réalise, à ses risques et périls.
+
+Dans les limites autorisées par la législation applicable, je décline toute responsabilité concernant les dommages matériels ou corporels, les pannes et les autres préjudices résultant de l'utilisation du code, des schémas ou de leur adaptation. Une modification peut également affecter la garantie constructeur. Il appartient à chacun de vérifier la compatibilité de son matériel, de respecter les consignes de sécurité et de faire appel à une personne qualifiée si nécessaire.
+
 ## Modèles testés
 
 | Appareil | Modèle | Solution | Configuration |
@@ -32,7 +38,8 @@ Le principe est de conserver la carte de commande et les sécurités d'origine. 
 
 La machine n'était pas connectée à l'origine. J'ai réutilisé le module Wi-Fi HEWRQU1 qui traînait dans un tiroir depuis le passage de ma climatisation Thermor Nagano en local avec un ESP8266. Le HEWRQU1 est équipé d'un RTL8710BN (Flash 2 Mio), dispose de deux UART et accepte une alimentation 5 V sur VIN. Le retour d'expérience du congélateur Haier m'a également servi pour ce projet.
 
-- Carte bandeau : 0021800238CA.
+- Carte électronique utilisée pour le projet : `0021800238CA` (référence SAV `49129732`, désignée comme module d'affichage dans le catalogue de pièces).
+- Code produit de l'appareil : `31011208`.
 - Configuration SAV : EAH0.
 - Version affichée dans le menu SAV : 2603.
 
