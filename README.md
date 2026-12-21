@@ -2,6 +2,8 @@
 
 Connecter un appareil Haier à Home Assistant sans passer par le cloud, qu'il soit déjà équipé d'un module Wi-Fi ou non. Les deux projets ci-dessous servent également de base pour adapter d'autres appareils de la marque.
 
+**Pour commencer : [guide de montage pas à pas avec schémas, câblage et mise en service](MONTAGE.md).**
+
 ## Modèles testés
 
 | Appareil | Modèle | Solution | Configuration |
@@ -130,6 +132,7 @@ Un appareil non connecté peut disposer de connecteurs alimentés, mais il faut 
 
 Les recherches s'appuient sur les intégrations Haier existantes, les manuels SAV, les brevets, les APK hOn, l'analyse avec Ghidra de firmwares Renesas RL78 R5F100FGA de modèles apparentés (familles 979 et 959) et les captures effectuées sur mes appareils. Le firmware exact 2603 n'a pas été récupéré ; les champs des modèles apparentés ne sont pas automatiquement transposables. Pour le congélateur, j'ai également étudié le firmware Wi-Fi original et la cartographie E++ de l'appareil.
 
+- [Guide de montage et de mise en service : schémas, composants, étapes et dépannage](MONTAGE.md).
 - [Protocoles CN2, CN6 et E++ 2.17 : formats, registres, offsets, conversions et exemples](PROTOCOLES.md).
 - [Programmation des modules : mode ROM, double sauvegarde, flash et sources GitHub](FLASH.md).
 
