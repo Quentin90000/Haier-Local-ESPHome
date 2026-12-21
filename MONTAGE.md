@@ -1,6 +1,6 @@
 # Guide de montage et de mise en service
 
-[Accueil](README.md) · [Programmation des modules](FLASH.md) · [Protocoles et décodage](PROTOCOLES.md)
+[Accueil](README.md) · [Programmation des modules](FLASH.md) · [Protocoles et décodage](PROTOCOLES.md) · [Photos du matériel](photos/README.md)
 
 Ce guide explique comment raccorder le module, le programmer séparément et vérifier la réception des informations dans Home Assistant. Il décrit le matériel réellement utilisé sur les deux appareils testés, ainsi que la démarche à suivre pour un autre modèle.
 
@@ -73,7 +73,11 @@ Sur le HEWRQU1, les références suivantes sont celles du module utilisé :
 | GND | — | 14 | GND banc | GND machine |
 | VIN | — | 15 | +5 V banc | +5 V CN6 |
 
-Les numéros de broches ne donnent pas à eux seuls l'orientation physique du module. Repérer le marquage et le sens des broches sur la carte réelle ; les photos de montage restent à ajouter au dépôt. Aucune numérotation physique n'est attribuée ici aux signaux PA18 et PA23 faute de repère confirmé.
+Les numéros de broches ne donnent pas à eux seuls l'orientation physique du module. Repérer le marquage et le sens des broches sur la carte réelle ; les photos recto-verso du HEWRQU1 sont disponibles ci-dessous. Aucune numérotation physique n'est attribuée ici aux signaux PA18 et PA23 faute de repère confirmé.
+
+| HEWRQU1 : côté composants | HEWRQU1 : côté sérigraphies |
+| --- | --- |
+| <img src="photos/HEWRQU1-recto.jpg" width="320" alt="HEWRQU1 recto"> | <img src="photos/HEWRQU1-verso.webp" width="320" alt="HEWRQU1 verso"> |
 
 ## 4. Programmer le module sur banc
 
@@ -123,6 +127,12 @@ Pour le MK-QTWIFI-12, le câblage de programmation PA29/PA30 et l'alimentation V
 ## 5. Lave-linge : câblage complet
 
 Modèle testé : HWD100-B14979-FR (code produit `31011208`), configuration SAV EAH0, version affichée 2603. Carte électronique utilisée : `0021800238CA` (référence SAV `49129732`, module d'affichage selon le catalogue de pièces). Seuls CN2 et CN6 sont utilisés. Ne pas déplacer ni couper les liaisons d'origine de l'appareil au profit du module.
+
+Marquages de la carte : `V98538`, `HZN V13783`, `VER E`. Photos prises avant le raccordement des fils.
+
+| Côté composants et connecteurs | Côté sélecteur et étiquette |
+| --- | --- |
+| <img src="photos/carte-0021800238CA-recto.webp" width="320" alt="Carte 0021800238CA côté composants"> | <img src="photos/carte-0021800238CA-verso.jpg" width="320" alt="Carte 0021800238CA côté sélecteur"> |
 
 ### 5.1 Schéma général en fonctionnement
 
@@ -198,6 +208,10 @@ Contrôle avant mise en service : VIN sur 5 V CN6 (jamais +12 V), GND commun, TX
 ## 6. Congélateur : remontage du module
 
 Modèle H3F-320WSAAU1, module MK-QTWIFI-12, carte du module HAIER_UPlug_8710BN 6V1 (22/08/2020). L'accès au module et à son antenne se fait par le cache de la charnière supérieure, fixé par deux vis cruciformes, sur mon modèle. L'appareil doit être débranché.
+
+| MK-QTWIFI-12 : côté composants | MK-QTWIFI-12 : côté étiquette et broches |
+| --- | --- |
+| <img src="photos/MK-QTWIFI-12-recto.webp" width="320" alt="MK-QTWIFI-12 recto"> | <img src="photos/MK-QTWIFI-12-verso.webp" width="320" alt="MK-QTWIFI-12 verso"> |
 
 ### 6.1 Faisceau d'origine
 
@@ -328,4 +342,4 @@ Une contribution utile sur GitHub contient le modèle exact, les références de
 - [Configuration UART ESPHome](https://esphome.io/components/uart/)
 - [INRS — Travailler en sécurité face au risque électrique](https://www.inrs.fr/dam/inrs/CataloguePapier/ED/TI-ED-6177.pdf)
 
-Les schémas sont fonctionnels et non des plans d'implantation physique. Ils reprennent les notes de montage et les références réellement relevées. Les photos et la réalisation du boîtier définitif sont à ajouter lors de la finalisation matérielle.
+Les schémas sont fonctionnels et non des plans d'implantation physique. Ils reprennent les notes de montage et les références réellement relevées. Les photos du câblage définitif et la réalisation du boîtier sont à ajouter lors de la finalisation matérielle.
