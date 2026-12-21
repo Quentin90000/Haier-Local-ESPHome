@@ -59,3 +59,15 @@ Captures de la version de développement, machine à l’arrêt. Les intitulés 
 ![Programme, hydraulique et moteur](home-assistant-lave-linge-03.webp)
 
 ![Diagnostic](home-assistant-lave-linge-04.webp)
+
+## Home Assistant — congélateur
+
+Captures du congélateur H3F-320WSAAU1 en fonctionnement, ESPHome 2026.12.2, version publique affichée 1.0.0.
+
+![Commandes, consigne et état du compresseur](home-assistant-congelateur-01.webp)
+
+![Températures des sondes et diagnostics](home-assistant-congelateur-02.webp)
+
+![Surveillance E++, compteurs et signal Wi-Fi](home-assistant-congelateur-03.webp)
+
+Lors de cette capture : consigne −18 °C, température réelle −18,4 °C, compresseur à 40 Hz, temps de réponse E++ 67 ms. Aucune erreur de checksum, de trame ou perte de communication enregistrée depuis le démarrage (4 min environ).
