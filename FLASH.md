@@ -206,7 +206,27 @@ En cas de lecture instable, vérifier la latence FTDI et l'alimentation. Le lect
 
 ## Compilation et image ESPHome
 
-Le YAML utilise la cible generic-rtl8710bn-2mb-788k, framework LibreTiny 1.14.0. Le fork local fonctionnel que j’utilise sur mes appareils est référencé par les deux YAML sous /config/libretiny-haier-v121. Il reste à publier pour permettre aux autres utilisateurs de reproduire la compilation. Le dossier V11 documente un précédent point de départ : [AllstarGER/libretiny, commit db96cd9](https://github.com/AllstarGER/libretiny/tree/db96cd9d3af823f7f6c15f0cb68ed981287576f6). Ce point de départ n'est pas garanti identique au fork local actuel ; ne pas remplacer celui-ci à l'aveugle.
+Les deux YAML utilisent la cible `generic-rtl8710bn-2mb-788k` avec LibreTiny 1.14.0. Le framework utilisé sur mes appareils est basé sur [AllstarGER/libretiny, commit db96cd9](https://github.com/AllstarGER/libretiny/tree/db96cd9d3af823f7f6c15f0cb68ed981287576f6) (activation de la réception UART après `UART_Init()`), avec le [correctif local UART](libretiny-haier-uart-rx.patch) qui protège la lecture du tampon RX contre les interruptions concurrentes.
+
+État vérifié sur mon installation le 21/12/2026 : `v1.14.0-1-gdb96cd9-dirty`, seul `cores/common/arduino/libraries/api/Serial/Serial.cpp` modifié (8 insertions, 1 suppression).
+
+### Préparation du framework
+
+Dans un terminal disposant de Git, curl et du dossier `/config` utilisé par ESPHome, sur une installation neuve :
+
+```sh
+git clone https://github.com/AllstarGER/libretiny.git /config/libretiny-haier-v121 &&
+cd /config/libretiny-haier-v121 &&
+git checkout --detach db96cd9d3af823f7f6c15f0cb68ed981287576f6 &&
+curl -fL https://raw.githubusercontent.com/Quentin90000/Haier-Local-ESPHome/main/libretiny-haier-uart-rx.patch -o /tmp/libretiny-haier-uart-rx.patch &&
+echo "a5c48747e77b461bfa9e7be3dfce497ae7f3ac19bcdf914af3b6d6e074f8e201  /tmp/libretiny-haier-uart-rx.patch" | sha256sum -c &&
+git apply --check /tmp/libretiny-haier-uart-rx.patch &&
+git apply /tmp/libretiny-haier-uart-rx.patch &&
+git status --short &&
+git describe --tags --always --dirty
+```
+
+Si le dossier existe déjà, vérifier son commit et ses modifications avant toute intervention ; ne pas appliquer deux fois le correctif. Adapter le chemin `source` des YAML si nécessaire. Cette procédure reproduit la source utilisée sur mon installation, mais une compilation indépendante à partir du dépôt public reste à tester.
 
 Dans l'environnement ESPHome où le framework exact est installé, renseigner secrets.yaml localement puis valider et compiler le fichier de l'appareil :
 
@@ -294,6 +314,6 @@ Ces fichiers et helpers sont propres à la campagne V11. Le firmware d'origine s
 - [Guide de flash RTL8710BN/BX LibreTiny](https://docs.libretiny.eu/docs/platform/realtek-ambz/) : câblage, entrée ROM, partitionnement AmebaZ, formats UF2 et OTA.
 - [Documentation ltchiptool](https://docs.libretiny.eu/docs/flashing/tools/ltchiptool/) et [dépôt GitHub](https://github.com/libretiny-eu/ltchiptool) : lecture, identification et écriture de fichiers.
 - [LibreTiny](https://github.com/libretiny-eu/libretiny), [PR 429](https://github.com/libretiny-eu/libretiny/pull/429), [PR 432](https://github.com/libretiny-eu/libretiny/pull/432) : pistes étudiées durant le projet.
-- [Fork AllstarGER/LibreTiny](https://github.com/AllstarGER/libretiny/tree/db96cd9d3af823f7f6c15f0cb68ed981287576f6) : référence historique V11.
+- [Fork AllstarGER/LibreTiny](https://github.com/AllstarGER/libretiny/tree/db96cd9d3af823f7f6c15f0cb68ed981287576f6) : base exacte vérifiée le 21/12/2026.
 - [ESPHome](https://github.com/esphome/esphome) et [composant LibreTiny](https://esphome.io/components/libretiny/).
 - [Haismart Local](https://github.com/enapt/haismart-local), [HaierProtocol](https://github.com/paveldn/HaierProtocol), [haier-decoder](https://github.com/shmrymbd/haier-decoder), [Uplus Reborn](https://github.com/Zuz666/uplus-reborn), [Zee Refrigerator Local](https://github.com/realzeepro/zee-refrigerator-local) : références de rétro-ingénierie.
