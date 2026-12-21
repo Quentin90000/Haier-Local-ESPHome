@@ -78,3 +78,18 @@ Lors de cette capture : consigne −18 °C, température réelle −18,4 °C, co
 Programme Mixte en cours (consigne 30 °C, sans séchage), phase de remplissage et brassage. La capture montre les valeurs décodées et les trames brutes reçues simultanément sur CN2 (`uart_debug`) et CN6 (`cn6_raw`).
 
 ![Journaux ESPHome CN2 et CN6 pendant un cycle Mixte](esphome-logs-lave-linge.webp)
+
+
+## Home Assistant — lave-linge en fonctionnement
+
+Captures du 21/12/2026, programme Mixte, consigne 30 °C, sans séchage (version de développement 2.3.0).
+
+![État du bus CN2, commandes et chauffe du lavage](home-assistant-lave-linge-cycle-01.png)
+
+![Phase de lavage avec chauffage, pesée et estimation de puissance](home-assistant-lave-linge-cycle-02.png)
+
+![Températures, temps restant, verrouillage et vitesses de rotation](home-assistant-lave-linge-cycle-03.png)
+
+![État des communications CN2/CN6 et couverture énergétique](home-assistant-lave-linge-cycle-04.png)
+
+La pesée a entraîné un ajustement de la durée prévue du cycle de 73 à 63 min et du lavage de 35 à 25 min. Pendant la chauffe, la puissance estimée atteint 2 103 W. La température de l’eau est de 21 °C, le tambour tourne à 46 tr/min et le hublot est verrouillé. Les deux bus sont actifs et la couverture énergétique du cycle en cours atteint 99,6 % (proportion couverte par l’estimation, et non précision de celle-ci).
