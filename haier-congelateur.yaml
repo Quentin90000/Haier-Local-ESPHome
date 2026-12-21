@@ -1,10 +1,9 @@
 esphome:
   name: haier-congelateur
   friendly_name: Congélateur Haier
-  comment: "V13.0 - E++ usage quotidien"
   project:
     name: haier.freezer
-    version: "13.0.0"
+    version: "1.0.0"
 rtl87xx:
   board: generic-rtl8710bn-2mb-788k
   framework:
@@ -166,14 +165,14 @@ sensor:
           if (isnan(x)) return NAN;
           return fminf(100.0f, fmaxf(0.0f, 2.0f * (x + 100.0f)));
   - platform: template
-    name: "E++ - Dernier état appareil"
+    name: "Dernière trame E++"
     entity_category: diagnostic
     unit_of_measurement: "s"
     accuracy_decimals: 0
     update_interval: 5s
     lambda: |-
-      if (id(epp_last_status) == 0) return NAN;
-      return uint32_t(millis() - id(epp_last_status)) / 1000.0f;
+      if (id(epp_last_rx) == 0) return NAN;
+      return uint32_t(millis() - id(epp_last_rx)) / 1000.0f;
   - platform: template
     name: "E++ - Erreurs checksum"
     entity_category: diagnostic
@@ -260,9 +259,6 @@ text_sensor:
     mac_address:
       name: "Adresse MAC"
       entity_category: diagnostic
-    ssid:
-      name: "Réseau Wi-Fi"
-      entity_category: diagnostic
   - platform: uptime
     name: "Temps de fonctionnement"
     entity_category: diagnostic
@@ -278,7 +274,7 @@ text_sensor:
     name: "Version firmware Haier"
     entity_category: diagnostic
     update_interval: 60s
-    lambda: return {"13.0.0"};
+    lambda: return {"1.0.0"};
   - platform: template
     name: "Alarmes congélateur"
     id: freezer_alarm_text
