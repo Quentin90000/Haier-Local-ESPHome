@@ -88,8 +88,6 @@ Les tables de décodage sont spécifiques aux modèles testés. Pour un autre ap
 - Pilotage du lave-linge (TX).
 - Publication du fork LibreTiny, finition du montage, boîtier 3D et présentation Home Assistant.
 
-L'objectif est de réaffecter mon Shelly 3EM au suivi photovoltaïque et, à terme, de programmer les cycles en fonction de la production solaire. Projet présenté au concours HACF Noël Vert 2026.
-
 ## Sécurité et responsabilité
 
 Les cartes peuvent être référencées au secteur, y compris via leur masse logique. Débrancher l'appareil, vérifier l'absence de tension résiduelle et programmer les modules sur banc séparé. Aucun raccordement de PC ou d'instrument relié à la terre sur une carte machine alimentée. Voir [précautions électriques](MONTAGE.md#précautions-indispensables).
