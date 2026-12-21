@@ -1,6 +1,6 @@
 # Protocoles Haier — notes de rétro-ingénierie
 
-[Accueil](README.md) · [Montage](MONTAGE.md) · [Flash](FLASH.md) · [Lave-linge RC34](haier-lave-linge.yaml) · [Congélateur V13](haier-congelateur.yaml)
+[Accueil](README.md) · [Montage](MONTAGE.md) · [Flash](FLASH.md) · [Lave-linge RC34](haier-lave-linge.yaml) · [Congélateur v1.0.0](haier-congelateur.yaml) · [Exemples de trames](captures/README.md)
 
 **Périmètre :** HWD100-B14979-FR (EAH0, 2603) ; H3F-320WSAAU1 (BD_275W Europe). Offsets base zéro, trames hexadécimales ; BE16 = big-endian, LE16 = little-endian. Les champs non confirmés sont distingués des champs décodés.
 
@@ -172,7 +172,7 @@ FF FF | LEN | FLAGS | 5 octets adresse | TYPE | DATA | SUM
 
 Index du corps après les deux octets FF : LEN=0, FLAGS=1, adresse=2..6, TYPE=7, DATA=8..LEN-1, SUM=LEN. LEN = 8 + taille DATA. Flags 00 = clair, 80 = XOR. Clé de protocole XOR répétée BD 5E AC 31, appliquée depuis TYPE jusqu'au dernier octet DATA. Ce mécanisme de protocole n'est pas un chiffrement moderne de sécurité. Dans le corps et SUM, chaque FF est échappé FF 55 sur le fil. Le préambule reste FF FF. SUM = somme modulo 256 du corps clair (LEN inclus, SUM exclu) ; en mode clair le code ajoute également 0x55 pour chaque FF du corps. Vérifier la somme après déséchappement et, si nécessaire, déchiffrement XOR.
 
-Exemple de requête d'état claire : FF FF 0A 00 00 00 00 00 00 01 4D 01 59. En exploitation V13, les échanges d'état utilisent la session XOR négociée.
+Exemple de requête d'état claire : FF FF 0A 00 00 00 00 00 00 01 4D 01 59. En exploitation v1.0.0, les échanges d'état utilisent la session XOR négociée.
 
 ### Types de messages
 
@@ -207,21 +207,23 @@ Offsets dans DATA, en incluant les deux octets de code 6D01 ou 7D01.
 | 7D01 | 42–43 | Sonde compartiment convertible, même conversion |
 | 7D01 | 61 | Niveau ventilateur 0–10 |
 | 7D01 | 65 | Fréquence compresseur (Hz) |
-| 7D01 | 67 | Bits volets d'air, uniquement journalisés dans V13 ; affectation mécanique non vérifiée |
+| 7D01 | 67 | Bits volets d'air, uniquement journalisés dans v1.0.0 ; affectation mécanique non vérifiée |
 | 7D01 | 71 | Bit 0 résistance chauffante |
 | 7D01 | 73 | Bit 0 éclairage |
 
-Les sondes 16 bits dépassant 880 sont indisponibles. Exemple de dégivrage observé : 86 00 → LE16 134 → -24,6 °C. La cartographie constructeur contient d'autres propriétés non exposées dans V13, notamment affichage. Aucun compteur de puissance/énergie n'est identifié dans ce profil.
+Les sondes 16 bits dépassant 880 sont indisponibles. Exemple de dégivrage observé : 86 00 → LE16 134 → -24,6 °C. La cartographie constructeur contient d'autres propriétés non exposées dans v1.0.0, notamment affichage. Aucun compteur de puissance/énergie n'est identifié dans ce profil.
 
 ### Commandes du congélateur
 
-La V13 limite les écritures à 5D04 (consigne), 5D21 (S.Frz) et 5D24 (Fresher Zone). Les valeurs de consigne autorisées sont : 0007 = -24 °C, 000B = -20 °C, 000D = -18 °C, 000F = -16 °C (Eco), 0023 = +4 °C (Fridge). Les deux modes booléens utilisent 0000 / 0001. Les états des commandes ne sont pas optimistes : la lecture de l'appareil fait foi.
+La v1.0.0 limite les écritures à 5D04 (consigne), 5D21 (S.Frz) et 5D24 (Fresher Zone). Les valeurs de consigne autorisées sont : 0007 = -24 °C, 000B = -20 °C, 000D = -18 °C, 000F = -16 °C (Eco), 0023 = +4 °C (Fridge). Les deux modes booléens utilisent 0000 / 0001. Les états des commandes ne sont pas optimistes : la lecture de l'appareil fait foi.
 
 ### Alarmes 0F5A
 
-DATA = 0F 5A + 8 octets de masque ; bit n lu dans DATA[9 - floor(n/8)], masque 1 << (n % 8). Masque nul = aucune alarme signalée. Dictionnaire V13 : 0 sonde ambiance, 1 sonde réfrigération, 3 sonde congélation, 4 sonde convertible, 8 sonde dégivrage, 10 communication cartes, 12 ventilateur congélateur, 14 dégivrage congélateur, 18 dégivrage réfrigération, 33 porte ouverte. Les bits inconnus restent affichés par numéro.
+DATA = 0F 5A + 8 octets de masque ; bit n lu dans DATA[9 - floor(n/8)], masque 1 << (n % 8). Masque nul = aucune alarme signalée. Dictionnaire v1.0.0 : 0 sonde ambiance, 1 sonde réfrigération, 3 sonde congélation, 4 sonde convertible, 8 sonde dégivrage, 10 communication cartes, 12 ventilateur congélateur, 14 dégivrage congélateur, 18 dégivrage réfrigération, 33 porte ouverte. Les bits inconnus restent affichés par numéro.
 
-### Supervision V13
+### Supervision v1.0.0
+
+Le diagnostic « Dernière trame E++ » indique le temps depuis la dernière trame reçue dont le checksum a été vérifié. La surveillance de fraîcheur de l’état appareil reste indépendante.
 
 Lecture 4D01 toutes les 5 s ; TypeID à 10 s lors de l'identification ; interrogation alarmes toutes les 120 s. Rapport détaillé spontané historiquement observé environ toutes les 75 s, indépendamment du polling. Timeout transaction 1500 ms, état direct périmé après 45 s, rapport détaillé périmé après 180 s, reconnexion après silence XOR de 120 s. Le firmware de la machine conserve la régulation et ses protections.
 
