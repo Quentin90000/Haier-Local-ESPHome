@@ -1,8 +1,8 @@
 # Programmation RTL8710BN (AmebaZ)
 
-[Retour au README](README.md) | [Protocoles et cartographie](PROTOCOLES.md)
+[Accueil](README.md) · [Montage](MONTAGE.md) · [Protocoles](PROTOCOLES.md) · [Photos](photos/README.md)
 
-Procédure issue des essais HEWRQU1 (Thermor Nagano), dossier maître R8.63, et MK-QTWIFI-12 (congélateur H3F-320WSAAU1), dossier RE V11 du 11 décembre 2026. Les deux modules ont 2 Mio de Flash ; leurs méthodes de première installation ne sont pas interchangeables.
+Modules testés : HEWRQU1 (Thermor Nagano, R8.63) et MK-QTWIFI-12 (H3F-320WSAAU1, V11). RTL8710BN, Flash 2 Mio. Procédures de première installation distinctes.
 
 ## Banc de programmation
 
@@ -18,13 +18,11 @@ Déposer et isoler complètement le module de l'appareil secteur avant de le pro
 | Alimentation +5 V indépendante | VIN, 15 | VIN |
 | VCC FT232RL | Non raccordé | Non raccordé |
 
-Le port LOG_UART sert à la programmation, pas aux échanges E++ (PA18/PA23 à 9600 bauds). Le démarrage normal peut être observé à 115200 bauds sur LOG_UART. Sur le lave-linge PA29 est ensuite réaffectée à CN2, avec logger série désactivé.
+LOG_UART : programmation et démarrage à 115200 bauds. PA29 réaffectée à CN2 en fonctionnement sur le lave-linge (`logger.baud_rate: 0`).
 
 ## Mode téléchargement ROM
 
 ### HEWRQU1
-
-Séquence validée sur banc :
 
 1. Couper le 5 V, débrancher l'USB du FT232RL.
 2. Mettre la résistance de 1 kΩ entre LOG_TX (PA30, broche 12) et GND.
@@ -36,7 +34,7 @@ EN n'a pas permis l'entrée ROM lors des essais. Cette méthode par coupure d'al
 
 ### MK-QTWIFI-12
 
-Seul le module Wi-Fi d'origine du congélateur a été flashé. Sur ce modèle, il est accessible sous le cache de la charnière supérieure, démontable avec deux vis cruciformes. Conserver la carte principale, le faisceau et l'antenne d'origine.
+Module d’origine du congélateur : [identification et accès](MONTAGE.md#6-congélateur--remontage-du-module).
 
 Le dossier V11 indique un pont temporaire au démarrage sur le point repéré LOG_U_IN / RX de programmation, ensuite retiré. Attention : cette désignation diffère du point TX2 / PA30 décrit dans la documentation officielle RTL8710BN. Le repérage mérite donc une vérification physique avant de reproduire le pont ; ne pas court-circuiter une sortie TX activement pilotée. Ne pas transposer ce repérage à un autre module. Le mode ROM se reconnaît aux NAK 0x15 émis par le chargeur. Voir la documentation LibreTiny pour le principe général de reset avec TX2 maintenu bas.
 
