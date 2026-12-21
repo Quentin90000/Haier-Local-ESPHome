@@ -1,49 +1,65 @@
 # Haier Local ESPHome
 
-Intégration locale d'appareils Haier dans Home Assistant avec ESPHome, sans dépendance au cloud. Le but est de conserver les appareils existants, de récupérer leur télémétrie et, à terme, d'optimiser le lancement des cycles en fonction de la production photovoltaïque.
+Connecter un appareil Haier à Home Assistant sans passer par le cloud, qu'il soit déjà équipé d'un module Wi-Fi ou non. Les deux projets ci-dessous servent également de base pour adapter d'autres appareils de la marque.
 
-## Documentation
+## Modèles testés
 
-- [Protocoles CN2, CN6 et E++ 2.17 : formats, registres, offsets, conversions et exemples](PROTOCOLES.md)
-- [Programmation des modules : mode ROM, double sauvegarde, flash et références](FLASH.md)
-
-## Appareils
-
-| Appareil | Modèle | Module Wi-Fi | Configuration ESPHome |
+| Appareil | Modèle | Solution | Configuration |
 | --- | --- | --- | --- |
-| Lave-linge séchant | HWD100-B14979-FR | HEWRQU1 de récupération (Thermor Nagano) | [2.2.0-rc34](haier-lave-linge.yaml) |
-| Congélateur | H3F-320WSAAU1 | MK-QTWIFI-12 d'origine | [13.0.0](haier-congelateur.yaml) |
+| Lave-linge séchant | HWD100-B14979-FR | Ajout d'un HEWRQU1 de récupération | [ESPHome 2.2.0-rc34](haier-lave-linge.yaml) |
+| Congélateur | H3F-320WSAAU1 | Reflash du MK-QTWIFI-12 d'origine | [ESPHome 13.0.0](haier-congelateur.yaml) |
 
-Les deux modules utilisent un Realtek RTL8710BN avec 2 Mio de Flash.
+## Adapter le projet à un autre modèle Haier
+
+Deux cas de figure :
+
+- **Appareil non connecté** : identifier les connecteurs et bus de communication de la carte électronique. Sur mon lave-linge, j'utilise CN6 (interface Wi-Fi) pour récupérer les informations du programme et CN2 (bus interne) pour les informations moteur et actionneurs. Si CN6 transporte les informations que vous recherchez, il n’est pas nécessaire d’ajouter une écoute CN2. On peut ajouter un module ESPHome de récupération ou utiliser un autre microcontrôleur disposant des UART nécessaires, à condition d'adapter l'alimentation et les niveaux logiques.
+- **Appareil déjà connecté** : identifier le module Wi-Fi, son microcontrôleur et son interface série. S'il est compatible avec ESPHome, il peut être possible de conserver ce module et de remplacer uniquement son firmware, comme pour mon congélateur.
+
+Avant d'adapter un YAML à un appareil différent :
+
+1. Relever le modèle exact, les références des cartes et les inscriptions près des connecteurs ; rechercher le schéma et le manuel SAV correspondant.
+2. Identifier le brochage, la tension d'alimentation, les niveaux logiques et la nature du bus. Les noms CN2 et CN6 ne garantissent pas le même brochage d'une carte à l'autre.
+3. Choisir le module et l'adaptation électrique en conséquence. Prévoir un UART par bus série à écouter. Commencer en réception seule (TX du module non raccordé).
+4. Activer les journaux UART d'ESPHome, identifier le débit, puis comparer les trames obtenues en changeant les réglages un à un sur le bandeau. Les [formats de trames et registres déjà décodés](PROTOCOLES.md) permettent d'orienter cette recherche.
+5. Adapter les GPIO, le débit, les tables de programmes et les offsets au modèle testé. Ne pas supposer que tout le décodage ou les commandes d'un autre modèle sont compatibles.
+
+Le principe est de conserver la carte de commande et les sécurités d'origine. Pour l'instant, le lave-linge est uniquement surveillé ; le congélateur dispose d'une communication bidirectionnelle avec son contrôleur d'origine.
 
 ## Lave-linge séchant HWD100-B14979-FR
 
-La machine n'était pas connectée à l'origine. Le module HEWRQU1 provient de mon ancienne interface Wi-Fi de climatisation Thermor Nagano, devenue inutile après le passage de la climatisation en local avec un ESP8266. Il dispose de deux UART et peut être alimenté en 5 V par la carte du lave-linge.
+La machine n'était pas connectée à l'origine. J'ai réutilisé le module Wi-Fi HEWRQU1 qui traînait dans un tiroir depuis le passage de ma climatisation Thermor Nagano en local avec un ESP8266. Le HEWRQU1 est équipé d'un RTL8710BN (Flash 2 Mio), dispose de deux UART et accepte une alimentation 5 V sur VIN. Le retour d'expérience du congélateur Haier m'a également servi pour ce projet.
 
-- Référence de la carte bandeau : 0021800238CA.
+- Carte bandeau : 0021800238CA.
 - Configuration SAV : EAH0.
 - Version affichée dans le menu SAV : 2603.
 
-### Matériel et câblage
+### Matériel utilisé
 
-- Module HEWRQU1 (Realtek RTL8710BN).
-- Câble RJ45 utilisé uniquement comme faisceau de fils, pas comme interface Ethernet.
-- Pont diviseur CN2 : 6,6 kΩ et 2,2 kΩ.
-- Adaptateur USB-UART FT232RL configuré en logique 3,3 V pour la programmation du module sur banc.
+- Un module HEWRQU1.
+- Un câble RJ45 de récupération, utilisé comme faisceau de huit fils et non comme câble réseau.
+- Un assemblage résistif de 6,6 kΩ et une résistance de 2,2 kΩ pour l'adaptation du signal CN2.
+- Une breadboard pour le montage provisoire.
+- Un FT232RL en logique 3,3 V et une résistance de 1 kΩ pour l’entrée en mode téléchargement sur banc (pont temporaire retiré avant la programmation).
 
-Les fils du RJ45 sont soudés sur les vias de la carte électronique au niveau des connecteurs CN2, CN6 et CN7. Seuls CN2 et CN6 sont exploités à ce stade. CN7 (SDA, SCL, SDB, 5 V et GND) a été précâblé mais n'est pas raccordé au module : il n'est pas nécessaire au fonctionnement actuel.
+### Câblage du lave-linge
 
-| Signal côté machine | Raccordement HEWRQU1 | Remarque |
-| --- | --- | --- |
-| CN6 VIN 5 V | VIN, broche 15 | Alimentation du module |
-| CN6 GND | GND, broche 14 | Masse commune |
-| CN6 TX1 | PA18 / RXD | Liaison directe sur le montage testé |
-| CN2 BUS | PA29 / LOG_RX, broche 13 | Via pont diviseur |
-| CN2 GND | GND | Masse du diviseur |
-| CN6 RX1 | Non raccordé | Pas d'émission |
-| CN2 +12 V | Non raccordé | Ne pas alimenter le module avec cette tension |
+Les fils du RJ45 sont soudés sur les vias de la carte électronique principale au niveau des connecteurs CN2, CN6 et CN7. CN7 (SDA, SCL, SDB, 5 V et GND) a été précâblé mais n'est pas utilisé. Il n'est donc pas nécessaire de le raccorder pour reproduire ce montage.
 
-Pont diviseur utilisé sur CN2 (rapport nominal 1/4) :
+**CN6 — alimentation et télémétrie**
+
+Sur cette carte, je récupère directement le 5 V et la masse pour alimenter le module. La sortie TX1 du lave-linge est compatible avec l'entrée RX du HEWRQU1, sans pont diviseur supplémentaire.
+
+| CN6 (lave-linge) | HEWRQU1 |
+| --- | --- |
+| VIN 5 V | VIN, broche 15 |
+| GND | GND, broche 14 |
+| TX1 | RXD / PA18 |
+| RX1 | Non raccordé |
+
+**CN2 — bus interne**
+
+Le signal CN2 BUS présente un niveau électrique différent de celui de CN6. J'utilise donc un pont diviseur de tension 6,6 kΩ / 2,2 kΩ avant l'entrée LOG_RX (PA29, broche 13). GND du module et CN2 GND sont reliés sur le montage testé. Les autres broches de CN2, dont +12 V, ne sont pas raccordées au module.
 
 ~~~text
 CN2 BUS ----[ 6,6 kΩ ]----+---- PA29 / LOG_RX
@@ -53,63 +69,76 @@ CN2 BUS ----[ 6,6 kΩ ]----+---- PA29 / LOG_RX
 CN2 GND ------------------+---- GND module
 ~~~
 
-Le pont diviseur est propre au montage testé. Il ne constitue pas une isolation galvanique. Aucun pont diviseur n'est utilisé sur CN6 sur cette carte.
+Les valeurs des résistances correspondent à mon montage. Pour une autre carte, vérifier les niveaux avant de reprendre ce schéma : le diviseur n'apporte aucune isolation galvanique.
 
-### Communications
+### Configuration série
 
-| Bus | Paramètres | Utilisation |
-| --- | --- | --- |
-| CN2 | 4 800 bauds, 8N1 | Bus interne, requêtes/réponses avec CRC-16/ARC |
-| CN6 | 9 600 bauds, 8N1 | Télémétrie, notamment trames de 60 octets débutant par 55 AA 3C |
-| CN7 | Non utilisé | Liaison vers le bandeau |
+| Bus | GPIO du module | Débit | Format | Direction |
+| --- | --- | --- | --- | --- |
+| CN6 | PA18 | 9600 bauds | 8N1, non inversé | RX uniquement |
+| CN2 | PA29 | 4800 bauds | 8N1, non inversé | RX uniquement |
 
-Les deux UART du module sont configurées en réception uniquement. La régulation et les sécurités du lave-linge restent assurées par l'électronique d'origine.
+PA29 est utilisée pour écouter CN2 en fonctionnement ; le logger série doit donc être désactivé sur le HEWRQU1 (logger baud_rate: 0). Les logs restent disponibles par Wi-Fi. Le câblage de programmation sur banc est différent du câblage en fonctionnement.
 
 ### Fonctions principales
 
-- Programme sélectionné, température de consigne, temps restant, phase du cycle et options identifiées.
+- Programme sélectionné, température de consigne, rinçages, temps restant, phase en cours et options identifiées.
 - Température de l'eau et températures d'air de séchage.
 - Vitesse réelle et demandée du tambour, sens de rotation, accélération et informations de balourd.
-- État du verrouillage, commandes des électrovannes, vidange, chauffage et ventilation.
-- Compteurs internes, estimation de la puissance et de l'énergie consommées, bilan de cycle et qualité de couverture des données.
-- Surveillance des communications et mode de capture des trames pour poursuivre le décodage.
+- État du verrouillage, commandes des électrovannes, vidange, chauffages et ventilation.
+- Compteurs internes, estimation de la puissance et de l'énergie consommées, bilan de cycle.
+- Surveillance des communications et capture des trames brutes pour poursuivre le décodage.
 
-La consommation électrique reste une estimation et non une mesure certifiée. Certaines options sont identifiées à partir de signatures temporelles plutôt que d'un champ dédié.
+La consommation électrique reste une estimation. Certaines options sont identifiées à partir de signatures temporelles plutôt que d'un champ dédié.
 
 ## Congélateur H3F-320WSAAU1
 
-Contrairement au lave-linge, le congélateur était déjà connecté à l'origine. Seul le module Wi-Fi d'origine MK-QTWIFI-12 (RTL8710BN) a été déposé, sauvegardé puis flashé avec ESPHome. La carte de commande, le faisceau et l'antenne d'origine sont conservés. Aucun module supplémentaire, pont diviseur ni modification de la carte frigorifique n'est nécessaire sur mon appareil.
+Contrairement au lave-linge, le congélateur était déjà connecté à l'origine. Il ne nécessite aucun ajout de matériel en fonctionnement : seul le module Wi-Fi d'origine MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio) a été déposé, sauvegardé puis flashé avec ESPHome.
 
-La communication avec l'appareil se fait via le protocole série Haier E++ 2.17, en émission et réception : PA18 (RX), PA23 (TX), 9 600 bauds, 8N1. La régulation du compresseur reste entièrement gérée par le congélateur.
+Sur ce modèle, le module Wi-Fi se trouve sous le cache de la charnière supérieure, démontable en retirant les deux vis cruciformes. La carte de commande, le faisceau et l'antenne d'origine sont conservés. Aucun pont diviseur ni modification de la carte frigorifique n'est nécessaire sur mon appareil.
 
-Fonctions principales : températures des sondes, consigne, mode Eco, état de la porte, fréquence du compresseur, niveau du ventilateur, alarmes et surveillance des communications.
+| Interface appareil | GPIO | Débit | Format |
+| --- | --- | --- | --- |
+| RX module | PA18 | 9600 bauds | 8N1 |
+| TX module | PA23 | 9600 bauds | 8N1 |
 
-## Rétro-ingénierie
+Le protocole Haier E++ 2.17 fonctionne en émission et réception. La régulation du compresseur reste entièrement gérée par le congélateur.
 
-Les configurations résultent de l'analyse des communications internes et de la comparaison des trames avec les réglages réellement sélectionnés sur les appareils.
+Fonctions principales : températures des sondes, consigne, mode Eco, S.Frz, Fresher Zone, état de la porte, fréquence du compresseur, niveau du ventilateur, alarmes et surveillance des communications.
 
-Pour le lave-linge, les recherches s'appuient également sur les intégrations Haier existantes, les manuels SAV, les brevets, les données et APK hOn, ainsi que l'analyse et la décompilation sous Ghidra de firmwares Renesas RL78 (R5F100FGA) de modèles apparentés (familles 979 et 959). Le firmware exact 2603 n'a pas été récupéré. Les résultats issus des firmwares donneurs ne sont donc pas assimilés automatiquement à ceux de cette machine.
+## Programmation et configuration ESPHome
 
-Pour le congélateur, l'analyse du firmware Wi-Fi d'origine et des échanges E++ a permis de remplacer la communication cloud par une communication locale. Une sauvegarde intégrale du firmware d'origine a été effectuée et vérifiée avant le flash.
+Les deux configurations utilisent ESPHome avec LibreTiny 1.14.0 et la cible generic-rtl8710bn-2mb-788k. J'utilise un fork local de LibreTiny fonctionnel sur mes appareils, référencé dans les YAML par /config/libretiny-haier-v121. Il reste à le mettre à disposition ici. Ce chemin est à adapter à l'installation ESPHome de chacun ; le fork n'est pas une fonctionnalité en attente de développement.
 
-## Programmation et installation
+**Pour les modules compatibles RTL8710BN :**
 
-Les deux configurations utilisent ESPHome avec LibreTiny 1.14.0 et la cible `generic-rtl8710bn-2mb-788k`. Un fork local de LibreTiny est actuellement référencé par `/config/libretiny-haier-v121` ; il n'est pas encore fourni dans ce dépôt. La compilation complète des versions publiées reste à vérifier avec ce framework. Il ne s'agit pas encore d'une distribution prête à flasher.
+1. Préparer le [banc de programmation FT232RL](FLASH.md) avec le module séparé de l'appareil.
+2. Passer le module en mode téléchargement ROM selon sa référence, sauvegarder deux fois le firmware d'origine et comparer les fichiers.
+3. Renseigner les clés de secrets.example.yaml dans son propre secrets.yaml. Valider et compiler le YAML adapté avec le framework requis.
+4. Flasher une image compatible avec le partitionnement du module, vérifier le démarrage et le raccordement avant remontage.
+5. Ajouter le module à Home Assistant. Les mises à jour suivantes peuvent se faire en OTA, sans démontage.
 
-Pour le HEWRQU1, le banc de programmation utilise LOG_RX / PA29 (broche 13) et LOG_TX / PA30 (broche 12), un FT232RL en logique 3,3 V et une alimentation 5 V indépendante sur VIN. Le pont temporaire de démarrage ROM utilisé sur ce module est une résistance de 1 kΩ entre LOG_TX et GND, retirée après mise sous tension du module séparé de la machine. La procédure de démarrage du MK-QTWIFI-12 d'origine est différente : ne pas transposer ce pont à ce dernier. Sauvegarder et vérifier le firmware d'origine avant de flasher. Les étapes de programmation et les commandes historiques sont détaillées dans [FLASH.md](FLASH.md). Le fork local reste à publier.
+Si vous utilisez un autre microcontrôleur compatible ESPHome, utilisez sa plateforme et sa procédure de flash habituelles. Le fork LibreTiny est lié au RTL8710BN, pas au décodage des protocoles Haier lui-même. Les GPIO et la configuration matérielle doivent être adaptés.
 
-Renseigner les clés de `secrets.example.yaml` dans le fichier `secrets.yaml` de l'installation ESPHome. Ne pas publier ce dernier. Le congélateur utilise par défaut un OTA chiffré, sans autorisation de chargement en clair.
+Le [guide de flash](FLASH.md) détaille les branchements de programmation, le pont ROM de 1 kΩ utilisé sur HEWRQU1, les particularités du MK-QTWIFI-12, ltchiptool, les commandes et les références GitHub. Les fichiers intermédiaires historiques du flash du congélateur ne sont pas encore fournis.
 
-### Sécurité
+### Précautions électriques
 
-Les cartes des appareils peuvent comporter des circuits reliés au secteur. Les interventions et la programmation sur banc se font appareil débranché, module séparé pour le flash, après vérification de l'absence de tension. La masse de la carte peut être référencée au secteur : ne pas brancher de PC, d'oscilloscope relié à la terre ou d'alimentation externe sur le montage pendant que l'appareil est alimenté. Vérifier les niveaux électriques et le brochage de chaque révision avant raccordement. Aucun contournement des sécurités de la machine n'est prévu.
+Un appareil non connecté peut disposer de connecteurs alimentés, mais il faut identifier leur tension et leur isolation avant d'y raccorder du matériel. Un signal de quelques volts n'est pas nécessairement isolé du secteur. Les soudures se font appareil hors tension, après vérification de l'absence de tension. Pour le flash, débrancher le module de la machine et utiliser une alimentation de banc séparée ; ne pas relier un PC ou un oscilloscope mis à la terre à une carte machine alimentée. En cas de doute sur l'isolation ou le brochage, faire vérifier le montage par une personne qualifiée. Ces précautions valent également pour les autres modèles.
+
+## Rétro-ingénierie et documentation
+
+Les recherches s'appuient sur les intégrations Haier existantes, les manuels SAV, les brevets, les APK hOn, l'analyse avec Ghidra de firmwares Renesas RL78 R5F100FGA de modèles apparentés (familles 979 et 959) et les captures effectuées sur mes appareils. Le firmware exact 2603 n'a pas été récupéré ; les champs des modèles apparentés ne sont pas automatiquement transposables. Pour le congélateur, j'ai également étudié le firmware Wi-Fi original et la cartographie E++ de l'appareil.
+
+- [Protocoles CN2, CN6 et E++ 2.17 : formats, registres, offsets, conversions et exemples](PROTOCOLES.md).
+- [Programmation des modules : mode ROM, double sauvegarde, flash et sources GitHub](FLASH.md).
+
+Si vous adaptez le projet à un autre appareil, n'hésitez pas à partager sa référence, les cartes, le module utilisé, le débit UART et des captures annotées en indiquant le réglage associé. Pensez à retirer vos identifiants réseau et autres données privées.
 
 ## État du projet
 
-Il reste à finaliser le décodage de la durée exacte de fin différée, du transport des codes défaut constructeur, de certains niveaux de séchage hors Coton et des options taches sur Mixte/Synthétique. Le pilotage du lave-linge n'est pas encore développé ; je souhaite terminer la partie lecture avant d'émettre sur les bus.
+Il reste à finaliser le décodage de la durée exacte de fin différée, du transport des codes défaut constructeur, de certains niveaux de séchage hors Coton et des options taches sur Mixte/Synthétique. Je souhaite terminer la partie lecture avant de développer le pilotage du lave-linge. Le montage sur breadboard est provisoire : montage définitif, boîtier imprimé en 3D, photos et présentation des entités Home Assistant sont encore à faire.
 
-Côté matériel, le montage sur breadboard est provisoire. Il reste à réaliser un montage définitif, à concevoir un boîtier imprimé en 3D et à ajouter des photos. Les entités Home Assistant et leur présentation évolueront également.
-
-L'objectif est notamment de libérer le Shelly 3EM utilisé pour le suivi des appareils afin de le réaffecter au suivi de ma production photovoltaïque, et de pouvoir par la suite privilégier les cycles lors des périodes de forte production solaire.
+L'objectif est de libérer mon Shelly 3EM pour le suivi de ma production photovoltaïque et, à terme, de lancer les cycles lorsque la production solaire est importante.
 
 Projet présenté pour le concours HACF Noël Vert 2026.
