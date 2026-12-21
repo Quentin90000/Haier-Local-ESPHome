@@ -2,8 +2,6 @@
 
 [Accueil](README.md) · [Programmation des modules](FLASH.md) · [Protocoles et décodage](PROTOCOLES.md) · [Photos du matériel](photos/README.md)
 
-Ce guide explique comment raccorder le module, le programmer séparément et vérifier la réception des informations dans Home Assistant. Il décrit le matériel réellement utilisé sur les deux appareils testés, ainsi que la démarche à suivre pour un autre modèle.
-
 ## Avertissement et responsabilité
 
 Ce projet est personnel, indépendant de Haier et fourni en l'état, sans garantie de fonctionnement, de compatibilité ou d'absence de dommages. Toute reproduction, adaptation, installation ou utilisation s'effectue sous la responsabilité de la personne qui la réalise, à ses risques et périls.
@@ -34,12 +32,11 @@ Dans les limites autorisées par la législation applicable, je décline toute r
 
 ### Précautions indispensables
 
-La partie programmation sur banc se fait en très basse tension, module entièrement séparé de l'appareil. La partie qui concerne l'intérieur d'un appareil électroménager est différente : sa carte peut être reliée au secteur, y compris via sa masse logique. Si vous débutez, faites effectuer l'identification électrique, les mesures nécessaires et les soudures internes par une personne qualifiée. Les diagrammes documentent le montage testé ; ils ne prouvent pas que la carte est isolée du secteur.
+**Risque électrique :** la masse logique peut être référencée au secteur. Débrancher l’appareil, contrôler l’absence de tension résiduelle avant démontage et soudure. Les mesures sur carte alimentée sont réservées aux personnes qualifiées.
 
-- Débrancher l'appareil avant tout démontage ; faire vérifier l'absence de tension résiduelle avant intervention. Ne jamais travailler sur la carte lorsque l'appareil est alimenté.
 - Ne pas connecter de PC, FT232RL, oscilloscope relié à la terre ou alimentation de banc au montage relié à la carte machine en fonctionnement.
-- Les vérifications nécessitant des mesures sur une carte sous tension sont réservées à une personne qualifiée disposant du matériel de mesure approprié. Un multimètre en mode tension continue ne suffit pas pour qualifier les niveaux d'un UART ni son isolation.
-- Le pont diviseur réduit un niveau de tension ; il n'isole pas galvaniquement. Les fils et le module doivent être isolés, maintenus mécaniquement et placés dans un boîtier adapté avant de remettre l'appareil sous tension. Ne laisser aucun montage volant accessible derrière la machine.
+
+- Le pont diviseur n’assure aucune isolation galvanique. Isoler et fixer le montage dans un boîtier adapté avant remise sous tension.
 
 ## 2. Matériel nécessaire
 
@@ -52,15 +49,13 @@ La partie programmation sur banc se fait en très basse tension, module entière
 | 1 | Résistance 6,6 kΩ (6600 Ω au total) | R1, CN2 sur le lave-linge |
 | 1 | Résistance 2,2 kΩ (2200 Ω) | R2, CN2 sur le lave-linge |
 | 1 | Résistance 1 kΩ (1000 Ω) | Pont temporaire ROM du HEWRQU1 uniquement |
-| 1 | Faisceau RJ45 de récupération, repérage des fils | Liaison entre la carte du lave-linge et le module |
+| 1 | Faisceau 8 conducteurs (RJ45) | Liaison entre la carte du lave-linge et le module |
 | 1 | Multimètre | Contrôles sur banc isolé, hors appareil |
 | Selon montage | Fils, soudure, gaines isolantes, boîtier adapté | Raccordement définitif et protection |
 
-Une résistance totale de 6,6 kΩ peut aussi être obtenue avec trois résistances de 2,2 kΩ montées en série. Vérifier les valeurs au multimètre hors tension si elles ne sont pas identifiées. Une breadboard peut servir à préparer le circuit sur banc ; mon montage provisoire n'est pas un modèle à reproduire comme installation définitive.
+R1 peut être constituée de trois résistances de 2,2 kΩ en série.
 
 ## 3. Repérer les fils et les broches
-
-Quelques termes : VIN = entrée d'alimentation du module ; GND = référence électrique commune du circuit ; TX = émission ; RX = réception ; UART = interface série. TX et RX sont nommés du point de vue de chaque appareil : TX de la machine va vers RX du module, jamais TX vers TX.
 
 Sur le HEWRQU1, les références suivantes sont celles du module utilisé :
 
@@ -73,7 +68,7 @@ Sur le HEWRQU1, les références suivantes sont celles du module utilisé :
 | GND | — | 14 | GND banc | GND machine |
 | VIN | — | 15 | +5 V banc | +5 V CN6 |
 
-Les numéros de broches ne donnent pas à eux seuls l'orientation physique du module. Repérer le marquage et le sens des broches sur la carte réelle ; les photos recto-verso du HEWRQU1 sont disponibles ci-dessous. Aucune numérotation physique n'est attribuée ici aux signaux PA18 et PA23 faute de repère confirmé.
+PA18/PA23 : repérage par sérigraphie, numérotation physique non établie.
 
 | HEWRQU1 : côté composants | HEWRQU1 : côté sérigraphies |
 | --- | --- |
@@ -114,15 +109,13 @@ Le module doit être déconnecté de tous les fils provenant de la machine avant
 4. Retirer la résistance temporaire, puis rebrancher l'USB du FT232RL.
 5. Lancer ltchiptool dans le dossier préparé avec le port COM réel.
 
-Ne pas confondre cette résistance de 1 kΩ avec les deux résistances du pont diviseur CN2, qui ne servent pas à la programmation.
-
 ### 4.3 Sauvegarde et flash
 
-Le [guide FLASH.md](FLASH.md) contient les commandes exactes de préparation Windows, les versions de ltchiptool, la double lecture de la Flash et les commandes de flash. Lire cette procédure avant toute écriture. Les deux sauvegardes doivent avoir chacune 2 097 152 octets et être identiques (comparaison binaire et SHA-256).
+Voir [FLASH.md](FLASH.md) pour les commandes, les versions de ltchiptool et la sauvegarde : deux dumps identiques de 2 097 152 octets (SHA-256 et comparaison binaire).
 
-Pour le MK-QTWIFI-12, le câblage de programmation PA29/PA30 et l'alimentation VIN/GND suivent le même principe, mais le point de démarrage ROM de la carte doit être vérifié : le repérage historique V11 diffère du point TX2 indiqué par LibreTiny. Ne pas appliquer arbitrairement le pont HEWRQU1. Le guide de flash contient également la latence FTDI 2 ms et la méthode OTA1 historique.
+MK-QTWIFI-12 : l’entrée ROM diffère du HEWRQU1 (écart entre le repérage V11 et TX2 dans LibreTiny). Voir [FLASH.md](FLASH.md).
 
-**Point bloquant pour une première installation reproduite depuis ce dépôt :** le fork LibreTiny 1.14.0 utilisé chez moi est fonctionnel et référencé dans les YAML sous /config/libretiny-haier-v121, mais n'est pas encore distribué ici. Les images et helpers de la procédure OTA1 historique du congélateur ne sont pas publiés. Tant que les prérequis nécessaires à votre module ne sont pas disponibles, ne pas flasher une image quelconque en espérant qu'elle fonctionne. Vous pouvez toutefois utiliser la partie banc pour sauvegarder le firmware d'origine.
+**Prérequis de compilation :** fork LibreTiny 1.14.0 fonctionnel, chemin `/config/libretiny-haier-v121`, non publié à ce stade. Les images et helpers OTA1 historiques du congélateur ne sont pas fournis.
 
 ## 5. Lave-linge : câblage complet
 
@@ -162,19 +155,17 @@ Marquages de la carte : `V98538`, `HZN V13783`, `VER E`. Photos prises avant le 
   Les deux flèches série entrent dans le module : aucun TX n'est relié.
 ~~~
 
-Le schéma représente les connexions électriques, pas l'emplacement des broches sur le connecteur. La masse de référence CN2 et CN6 est commune dans mon montage. Ne pas utiliser de conducteur de protection (terre) à la place du GND du circuit.
+Masse CN2/CN6 commune sur la carte testée ; GND distinct de la terre de protection.
 
 ### 5.2 Liste des fils à raccorder
 
-| N° de repère à donner au fil | Signal côté carte | Destination côté module | Intermédiaire |
-| --- | --- | --- | --- |
-| 1 | CN6 VIN +5 V | VIN, broche 15 | Aucun |
-| 2 | CN6 GND | GND, broche 14 | Aucun |
-| 3 | CN6 TX1 | PA18 / RXD | Aucun, sur la carte testée |
-| 4 | CN2 BUS | PA29 / LOG_RX, 13 | R1 et R2, voir détail ci-dessous |
-| 5 | CN2 GND | Masse commune GND | Bas de R2 |
-
-Cette numérotation est un exemple de repérage, pas le brochage Ethernet T568A/B ni les couleurs historiques du RJ45. Étiqueter les extrémités selon les conducteurs réellement utilisés. Le RJ45 n'est pas une prise Ethernet : ne jamais le brancher à un switch, un routeur ou un injecteur PoE.
+| Signal côté carte | Destination côté module | Intermédiaire |
+| --- | --- | --- |
+| CN6 VIN +5 V | VIN, broche 15 | Aucun |
+| CN6 GND | GND, broche 14 | Aucun |
+| CN6 TX1 | PA18 / RXD | Aucun, sur la carte testée |
+| CN2 BUS | PA29 / LOG_RX, 13 | R1 et R2, voir détail ci-dessous |
+| CN2 GND | Masse commune GND | Bas de R2 |
 
 ### 5.3 Détail du pont diviseur CN2
 
@@ -187,23 +178,19 @@ Cette numérotation est un exemple de repérage, pas le brochage Ethernet T568A/
  CN2 GND ────────────────────────────────●──── GND du module
 ~~~
 
-R1 est placée en série entre BUS et l'entrée du module. R2 relie le point commun entre R1 et PA29 à GND. Les résistances n'ont pas de sens de montage. Ne pas inverser R1 et R2 : le rapport de division changerait.
+Rapport du diviseur : Vout = Vin × 2,2 / (6,6 + 2,2) = Vin / 4 (3 V pour 12 V en entrée, valeur théorique). CN6 : aucun diviseur supplémentaire.
 
-Calcul théorique : Vout = Vin × R2 / (R1 + R2) = Vin / 4. Pour 12 V en entrée, le calcul donne 3 V en sortie. Il s'agit du rapport du diviseur, pas d'une affirmation que le bus sort toujours 12 V. Sur CN6, aucun diviseur supplémentaire n'est utilisé sur mon appareil.
-
-Vérification simple du diviseur avant connexion à la machine ou au module : sur banc isolé, une alimentation 5 V appliquée à l'entrée du diviseur seul doit donner environ 1,25 V au point commun par rapport à GND. Couper ensuite l'alimentation. Ce test contrôle la disposition des résistances ; il ne valide pas les niveaux électriques réels du bus ni son isolation.
+Contrôle du diviseur seul sur banc isolé : 5 V en entrée → 1,25 V en sortie. Ce contrôle ne qualifie ni le signal CN2 ni son isolation.
 
 ### 5.4 Préparer et vérifier le raccordement
 
 Le travail interne suivant doit être réalisé hors tension et par une personne compétente en sécurité électrique si vous débutez :
 
-1. Repérer les connecteurs et vérifier les sérigraphies avec la documentation de la carte. Photographier avant démontage. CN2 a notamment les marquages GND, WL, +5V, GND, BUS, +12V ; CN6 VIN, GND, RX1, TX1. Ce sont des noms relevés, pas un ordre de broches à reproduire sur une autre révision.
-2. Utiliser uniquement les vias/pastilles identifiés pour le faisceau en conservant toutes les connexions d'origine. Ne pas ajouter de fil CN7 si l'objectif est seulement CN2/CN6.
-3. Vérifier la continuité de chaque conducteur repéré et l'absence de court-circuit ou de pont de soudure, carte hors tension. Vérifier aussi le diviseur et l'absence de liaison TX du module vers la machine.
-4. Isoler séparément les fils non utilisés et maintenir le faisceau à distance des pièces mobiles, chaudes et des parties secteur ; ne pas le pincer sous un capot.
-5. Enfermer et fixer le module et le diviseur dans un boîtier adapté. Ne pas laisser la breadboard de développement exposée lors de la mise en service. Remonter les protections de la machine.
-
-Contrôle avant mise en service : VIN sur 5 V CN6 (jamais +12 V), GND commun, TX1 CN6 sur PA18, BUS CN2 sur R1 puis PA29, R2 du point commun vers GND, aucun TX module raccordé, aucun FT232RL ou alimentation de banc raccordé.
+1. Repérer les vias CN2 et CN6 à partir des sérigraphies et des photos : CN2 (GND, WL, +5V, GND, BUS, +12V) ; CN6 (VIN, GND, RX1, TX1).
+2. Souder le faisceau sur les vias identifiés, sans modifier les liaisons d’origine. CN7 précâblé mais inutilisé.
+3. Contrôler continuité, absence de court-circuit, diviseur et absence de liaison TX du module.
+4. Isoler et fixer le faisceau à distance des parties mobiles, chaudes et secteur.
+5. Fixer le module et le diviseur dans un boîtier et remonter les protections.
 
 ## 6. Congélateur : remontage du module
 
@@ -235,7 +222,7 @@ Modèle H3F-320WSAAU1, module MK-QTWIFI-12, carte du module HAIER_UPlug_8710BN 6
 | Vert | RXD1 / PA18 | Réception depuis le congélateur |
 | Blanc | TXD1 / PA23 | Émission vers le congélateur |
 
-Ne pas prendre ces couleurs pour une norme Haier. Sur un autre faisceau, vérifier la référence et les connexions. Les 5 V sur VIN ne prouvent pas que PA18 accepte un signal UART de 5 V sur n'importe quel autre module. Le MK-QTWIFI-12 conserve son interface d'origine.
+Couleurs relevées sur ce faisceau uniquement.
 
 ### 6.2 Montage
 
@@ -274,8 +261,6 @@ Ne jamais publier secrets.yaml, les dumps d'origine ou les journaux contenant de
 | Lave-linge | CN6 | PA18 | Aucun | 9600 | 8N1 |
 | Congélateur | E++ | PA18 | PA23 | 9600 | 8N1 |
 
-8N1 signifie 8 bits de données, aucune parité, 1 bit d'arrêt. Ne pas confondre ces débits avec 115200 bauds pour le journal de démarrage du module ou avec le débit ROM de programmation.
-
 ### 7.3 Compiler et installer
 
 Dans le dossier de configuration ESPHome, si les prérequis sont disponibles :
@@ -306,20 +291,18 @@ Pour enregistrer les logs depuis une console disposant d'ESPHome :
 esphome logs haier-lave-linge.yaml --device ADRESSE_IP_DU_MODULE
 ~~~
 
-Remplacer le nom YAML si nécessaire, et ADRESSE_IP_DU_MODULE par l'adresse réelle. On peut aussi utiliser le bouton Logs du Device Builder. Comparer les messages avec [PROTOCOLES.md](PROTOCOLES.md).
+Voir [PROTOCOLES.md](PROTOCOLES.md) pour les formats de trames.
 
 ## 9. Adapter un autre modèle
 
-Ne pas recopier le schéma électrique du HWD100-B14979-FR sur une carte dont les caractéristiques n'ont pas été vérifiées. Procéder dans cet ordre :
+1. Identifier modèle, références de cartes, profil SAV et interface disponible.
+2. Caractériser brochage, isolation, niveaux, direction et type de bus avec une personne qualifiée.
+3. Adapter électriquement l’interface et commencer en RX uniquement.
+4. Configurer les UART ESPHome et libérer les ports du logger. Capture : `debug.direction: RX`, `dummy_receiver: true`.
+5. Capturer les changements de programme, température, essorage et options, un paramètre à la fois.
+6. Identifier structure, CRC et offsets par comparaison des captures ; intégrer uniquement les champs établis.
 
-1. Identifier le modèle, la référence de la carte, la configuration SAV éventuelle, le module Wi-Fi présent ou le connecteur prévu pour lui. Rechercher la documentation technique.
-2. Faire déterminer le brochage, l'isolation électrique, les niveaux logiques haut/bas, la direction et la nature de l'interface par une personne qualifiée. Un bus peut être à un seul fil, bidirectionnel, différentiel ou ne pas être un UART TTL. Un ESPHome RX direct n'est pas universel.
-3. Choisir le matériel d'écoute adapté et un module disposant des UART nécessaires. Pour une première écoute sur un bus UART compatible, ne raccorder que la réception et l'alimentation/référence validées. Prévoir une adaptation électrique ou une isolation appropriée si nécessaire, dimensionnée d'après le signal mesuré. Aucun TX sur un protocole inconnu.
-4. Sur banc, configurer ESPHome avec les GPIO propres à votre module, le débit et un logger qui n'occupe pas l'UART d'écoute. Pour une capture de développement, la documentation ESPHome décrit le bloc UART debug direction RX avec dummy_receiver: true. Utiliser le logiciel en réception uniquement sur la machine, une fois le montage sécurisé. CN6 à 9600 bauds est un point de départ pour le modèle testé, pas une valeur universelle.
-5. Capturer séparément quelques réglages normaux : programme, température, essorage, options. Modifier un seul paramètre à la fois. Noter le réglage de départ, chaque changement et les heures, conserver les journaux complets et vérifier la reproductibilité. Ne pas interpréter une valeur sur une seule trame.
-6. Comparer les en-têtes, longueurs, CRC éventuels et offsets avec PROTOCOLES.md. Adapter les tables de programmes et les capteurs seulement lorsque le champ est identifié. Laisser les données inconnues en brut ou indisponibles.
-
-Une contribution utile sur GitHub contient le modèle exact, les références des cartes et du module, les photos du connecteur hors tension, le débit UART, la capture brute et les réglages réellement sélectionnés. Masquer les données privées.
+Pour une contribution : modèle, carte, module, photos, débit, captures brutes et réglages associés.
 
 ## 10. Dépannage
 
@@ -342,4 +325,4 @@ Une contribution utile sur GitHub contient le modèle exact, les références de
 - [Configuration UART ESPHome](https://esphome.io/components/uart/)
 - [INRS — Travailler en sécurité face au risque électrique](https://www.inrs.fr/dam/inrs/CataloguePapier/ED/TI-ED-6177.pdf)
 
-Les schémas sont fonctionnels et non des plans d'implantation physique. Ils reprennent les notes de montage et les références réellement relevées. Les photos du câblage définitif et la réalisation du boîtier sont à ajouter lors de la finalisation matérielle.
+Montage définitif et boîtier 3D en cours.
