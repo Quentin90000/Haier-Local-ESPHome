@@ -6,7 +6,9 @@ Modules testés : HEWRQU1 (Thermor Nagano, R8.63) et MK-QTWIFI-12 (H3F-320WSAAU1
 
 ## Banc de programmation
 
-FT232RL en logique 3,3 V, alimentation 5 V indépendante sur VIN du module, fils courts, multimètre et résistance 1 kΩ pour le HEWRQU1. Le FT232RL supporte la liaison ROM à 1,5 Mbaud. Ne pas confondre alimentation VIN du module et logique du microcontrôleur.
+[FT232RL](https://www.amazon.fr/dp/B07LH54QHM/ref=nosim?tag=haierlocal-21) (lien rémunéré par Amazon) en logique 3,3 V, alimentation 5 V indépendante sur VIN du module, fils courts, multimètre et résistance 1 kΩ pour le HEWRQU1. Le FT232RL supporte la liaison ROM à 1,5 Mbaud. Ne pas confondre alimentation VIN du module et logique du microcontrôleur.
+
+En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises.
 
 Déposer et isoler complètement le module de l'appareil secteur avant de le programmer. Ne pas connecter le PC à la carte machine alimentée, ne pas utiliser deux alimentations simultanément, vérifier les tensions et les points de test.
 
