@@ -2,6 +2,11 @@
 
 Intégration locale d'appareils Haier dans Home Assistant avec ESPHome, sans dépendance au cloud. Le but est de conserver les appareils existants, de récupérer leur télémétrie et, à terme, d'optimiser le lancement des cycles en fonction de la production photovoltaïque.
 
+## Documentation
+
+- [Protocoles CN2, CN6 et E++ 2.17 : formats, registres, offsets, conversions et exemples](PROTOCOLES.md)
+- [Programmation des modules : mode ROM, double sauvegarde, flash et références](FLASH.md)
+
 ## Appareils
 
 | Appareil | Modèle | Module Wi-Fi | Configuration ESPHome |
@@ -75,7 +80,7 @@ La consommation électrique reste une estimation et non une mesure certifiée. C
 
 Contrairement au lave-linge, le congélateur était déjà connecté à l'origine. Seul le module Wi-Fi d'origine MK-QTWIFI-12 (RTL8710BN) a été déposé, sauvegardé puis flashé avec ESPHome. La carte de commande, le faisceau et l'antenne d'origine sont conservés. Aucun module supplémentaire, pont diviseur ni modification de la carte frigorifique n'est nécessaire sur mon appareil.
 
-La communication avec l'appareil se fait via le protocole série Haier E++, en émission et réception : PA18 (RX), PA23 (TX), 9 600 bauds, 8N1. La régulation du compresseur reste entièrement gérée par le congélateur.
+La communication avec l'appareil se fait via le protocole série Haier E++ 2.17, en émission et réception : PA18 (RX), PA23 (TX), 9 600 bauds, 8N1. La régulation du compresseur reste entièrement gérée par le congélateur.
 
 Fonctions principales : températures des sondes, consigne, mode Eco, état de la porte, fréquence du compresseur, niveau du ventilateur, alarmes et surveillance des communications.
 
@@ -91,7 +96,7 @@ Pour le congélateur, l'analyse du firmware Wi-Fi d'origine et des échanges E++
 
 Les deux configurations utilisent ESPHome avec LibreTiny 1.14.0 et la cible `generic-rtl8710bn-2mb-788k`. Un fork local de LibreTiny est actuellement référencé par `/config/libretiny-haier-v121` ; il n'est pas encore fourni dans ce dépôt. La compilation complète des versions publiées reste à vérifier avec ce framework. Il ne s'agit pas encore d'une distribution prête à flasher.
 
-Pour le HEWRQU1, le banc de programmation utilise LOG_RX / PA29 (broche 13) et LOG_TX / PA30 (broche 12), un FT232RL en logique 3,3 V et une alimentation 5 V indépendante sur VIN. Le pont temporaire de démarrage ROM utilisé sur ce module est une résistance de 1 kΩ entre LOG_TX et GND, retirée après mise sous tension du module séparé de la machine. La procédure de démarrage du MK-QTWIFI-12 d'origine est différente : ne pas transposer ce pont à ce dernier. Sauvegarder et vérifier le firmware d'origine avant de flasher. Les instructions détaillées de programmation et le framework seront documentés séparément.
+Pour le HEWRQU1, le banc de programmation utilise LOG_RX / PA29 (broche 13) et LOG_TX / PA30 (broche 12), un FT232RL en logique 3,3 V et une alimentation 5 V indépendante sur VIN. Le pont temporaire de démarrage ROM utilisé sur ce module est une résistance de 1 kΩ entre LOG_TX et GND, retirée après mise sous tension du module séparé de la machine. La procédure de démarrage du MK-QTWIFI-12 d'origine est différente : ne pas transposer ce pont à ce dernier. Sauvegarder et vérifier le firmware d'origine avant de flasher. Les étapes de programmation et les commandes historiques sont détaillées dans [FLASH.md](FLASH.md). Le fork local reste à publier.
 
 Renseigner les clés de `secrets.example.yaml` dans le fichier `secrets.yaml` de l'installation ESPHome. Ne pas publier ce dernier. Le congélateur utilise par défaut un OTA chiffré, sans autorisation de chargement en clair.
 
