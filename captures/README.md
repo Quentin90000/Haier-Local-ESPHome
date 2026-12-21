@@ -71,3 +71,10 @@ Captures du congélateur H3F-320WSAAU1 en fonctionnement, ESPHome 2026.12.2, ver
 ![Surveillance E++, compteurs et signal Wi-Fi](home-assistant-congelateur-03.webp)
 
 Lors de cette capture : consigne −18 °C, température réelle −18,4 °C, compresseur à 40 Hz, temps de réponse E++ 67 ms. Aucune erreur de checksum, de trame ou perte de communication enregistrée depuis le démarrage (4 min environ).
+
+
+## Journaux ESPHome — lave-linge en fonctionnement
+
+Programme Mixte en cours (consigne 30 °C, sans séchage), phase de remplissage et brassage. La capture montre les valeurs décodées et les trames brutes reçues simultanément sur CN2 (`uart_debug`) et CN6 (`cn6_raw`).
+
+![Journaux ESPHome CN2 et CN6 pendant un cycle Mixte](esphome-logs-lave-linge.webp)
