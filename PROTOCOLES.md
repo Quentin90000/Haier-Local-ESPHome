@@ -1,0 +1,238 @@
+# Protocoles Haier — notes de rétro-ingénierie
+
+[Retour au README](README.md) | [Lave-linge RC34](haier-lave-linge.yaml) | [Congélateur V13](haier-congelateur.yaml)
+
+Périmètre : HWD100-B14979-FR (EAH0, version affichée 2603) et H3F-320WSAAU1 (profil BD_275W Europe). Ces notes décrivent les échanges des appareils testés, pas un protocole universel de tous les modèles Haier. Les offsets sont en base zéro ; les valeurs précédées de 0x et les trames sont en hexadécimal. BE16 = poids fort en premier ; LE16 = poids faible en premier. Les champs non publiés ou non confirmés sont explicitement distingués.
+
+## 1. Interfaces série
+
+| Appareil | Liaison | UART | Format | Direction | Intégrité |
+| --- | --- | --- | --- | --- | --- |
+| Lave-linge | CN2 BUS | PA29 / LOG_RX | 4800, 8N1 | Écoute passive | CRC-16/ARC |
+| Lave-linge | CN6 TX1 | PA18 / RXD | 9600, 8N1 | Écoute passive | Pas de checksum global identifié |
+| Lave-linge | CN7 | Non utilisé | Non analysé | Aucun échange | — |
+| Congélateur | Faisceau Wi-Fi d'origine | PA18 RX / PA23 TX | 9600, 8N1 | Bidirectionnelle | E++ 2.17, somme modulo 256 |
+
+Le 115200 bauds des logs du module n'est pas le débit du bus appareil. Voir le README pour le montage électrique. Les trames du lave-linge ci-dessous sont des observations, pas des commandes à envoyer. Aucun TX n'est implémenté pour ce modèle.
+
+## 2. Lave-linge — CN2
+
+### Format
+
+| Type | Format (octets) | Exemple capturé |
+| --- | --- | --- |
+| Lecture | adresse, registre, longueur, CRC16 | 82 A0 03 29 98 |
+| Réponse | adresse, données (longueur de la demande), CRC16 | 82 1A 00 DE E7 89 |
+| Écriture observée | adresse, registre, longueur, données, CRC16 | 03 00 02 00 00 C0 E5 |
+| Accusé | adresse, CRC16 | 03 01 40 |
+
+Les réponses ne contiennent pas le registre : il faut associer la réponse à la requête précédente, vérifier l'adresse, la longueur et le CRC. Un bloc du logger UART peut commencer ou finir au milieu d'une trame. Ne pas traiter les blocs comme des frontières de messages.
+
+CRC-16/ARC : init 0x0000, polynôme réfléchi 0xA001, XOR final 0x0000. Contrairement à certaines implémentations utilisant ce CRC, le bus transmet le poids fort puis le poids faible. Exemple de vérification hors ligne :
+
+~~~python
+def crc16_arc(data):
+    crc = 0
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0xA001 if crc & 1 else 0)
+    return crc
+
+assert crc16_arc(bytes.fromhex('82 A0 03')) == 0x2998
+assert crc16_arc(bytes.fromhex('82 1A 00 DE')) == 0xE789
+assert crc16_arc(bytes.fromhex('03 00 02 00 00')) == 0xC0E5
+assert crc16_arc(bytes.fromhex('03')) == 0x0140
+~~~
+
+### Registres principaux
+
+Offsets relatifs au payload (sans adresse, registre, longueur ni CRC). Une commande est une demande et non une preuve du fonctionnement physique de l'actionneur.
+
+| Registre | Champ | Interprétation |
+| --- | --- | --- |
+| 0100 | 0–1, signé BE16 | Consigne de rotation, tr/min ; signe = sens |
+| 0100 | 2–3, BE16 | Rampe, tr/min/s pour les valeurs 10 et 50 validées |
+| 0100 | 4–5 | Paramètre de limite interne, ne pas confondre avec la vitesse réelle ou le réglage utilisateur |
+| 0200 | 1, bits 0–1 | Demande de verrouillage : 1 déverrouillage, 2 verrouillage |
+| 0200 | 2, masque 01/02/04/08 | Assouplissant / pulvérisation / lavage principal / vidange |
+| 0200 | 3, masque 02 | Demande de chauffe lavage |
+| 0300 | 0, masque 01/02/04 | Commande de chauffe séchage / condensation / ventilateur |
+| 8180 | 0–1, BE16 | Vitesse réelle, tr/min |
+| 8188 | 0–1, BE16 | Indice d'irrégularité (balourd) |
+| 8188 | 2–3, BE16 | Entrée de pesée, sans conversion en kg |
+| 8188 | 4–5, signé BE16 | Angle cumulé en degrés ; saturation ±32400 |
+| 8190 | 0, 1 | Grandeurs thermiques moteur brutes |
+| 8190 | 2, 3 | Mot d'état moteur reconstruit par masque ; pas un code défaut constructeur certifié |
+| 8198 | 3–4 / 5–6 | Grandeurs électriques moteur brutes ; ne pas assimiler à des mesures secteur étalonnées |
+| 81B0 | 0 / 1 | Compteur modulo 256, 12 ticks/tour / horloge 10 ms par tick |
+| 81B0 | 2–3 / 4–5 | Grandeurs moteur / entrée secondaire de pesée |
+| 82A0 | 0 | 19 déverrouillé, 1A verrouillé |
+| 82B0 | 0 / 2 / 3 | Compteurs hydrauliques en secondes (01 / 04 / 08), saturés à 255 |
+| 82B8 | 0–1, BE16 | Compteur de chauffe lavage en secondes |
+| 82B8 | 5 | Retour logique chauffe lavage (0/1) |
+| 8390 | 0–3 | Deux ADC NTC séchage : haut x 4 + bas ; conversion par table firmware |
+| 8390 | 7 et 8398[0] | Compteur chauffe séchage BE16 réparti sur deux messages ; contrôler fraîcheur et rollover |
+| 8398 | 3 | Retour logique chauffe séchage, interprétation dépendante de la phase |
+| 0500 | 5 octets | Observé, non attribué comme transport général des défauts |
+
+Exemple de validation historique : le rejeu de la campagne du 17 décembre a identifié 131633 paires requête/réponse CN2 avec CRC valide et 4389 trames longues CN6. Des lacunes de capture subsistent ; ne pas extrapoler à un cycle complet.
+
+## 3. Lave-linge — CN6
+
+### Enveloppe
+
+- Trame longue : 55 AA 3C + 57 octets, soit 60 au total.
+- Trame courte observée : 55 AA 0D + dix octets FF, soit 13 au total. Ne permet pas seule de distinguer pause et annulation.
+- Les suffixes 52–59 étaient nuls dans de nombreuses captures ; aucun checksum global n'a été identifié. Il serait incorrect de traiter ces octets comme un CRC validé.
+- Resynchroniser le flux sur les formats attendus, contrôler les plages et conserver les octets inconnus pour diagnostic.
+
+Exemple capturé pendant Coton 40 °C, sans séchage :
+
+~~~text
+55 AA 3C 2F 1E 28 03 07 3D 19 48 2A 00 00 00 0F
+0F 00 00 01 00 00 00 00 00 01 00 B0 00 D5 01 40
+00 22 00 00 00 00 00 00 00 00 00 2D 00 82 00 2E
+00 4B 00 E3 00 00 00 00 00 00 00 00
+~~~
+
+Les octets 3=2F (Coton), 5=28 (40 °C), 6=03 (3 rinçages restants), 9=19 (25 °C), 26–27=00 B0 (176 min), 42–43=00 2D (45 tr/min demandés) et 46–47=00 2E (46 tr/min observés) illustrent le décodage.
+
+### Cartographie de la trame longue
+
+| Offset | Format | Signification |
+| --- | --- | --- |
+| 0–2 | 55 AA 3C | En-tête et longueur totale |
+| 3 | U8 | Programme |
+| 4 | U8 | Cible de niveau d'eau interne ; pas en litres |
+| 5 | U8 | Consigne température (°C) |
+| 6 | U8 | Rinçages restants ; pas nécessairement le nombre initial |
+| 7 | U8 | Phase, dépend du programme |
+| 8 | U8 | Indice niveau d'eau, pas en litres |
+| 9 | U8 | Température eau (°C) |
+| 10–11 | U8 | Grandeurs thermiques moteur B/A, reprises de CN2 8190 |
+| 12 | U8 | Non attribué |
+| 13 | U8 | Indicateur de fin du séchage principal, pas un sélecteur H1/H2/H3 |
+| 14 | U8 | Référence thermique du séchage automatique (0 = non calculée) |
+| 15–16 | U8 | Températures d'air séchage entrée/sortie, °C |
+| 17 | U8 | État condensation |
+| 18 | U8 | Signature de déverrouillage 0x32 |
+| 19–20 | U8 | Diagnostic brut |
+| 21–22 | U8 | Commandes assouplissant / pulvérisation |
+| 23 | U8 | Non attribué |
+| 24–25 | U8 | Commandes vidange / chauffe lavage |
+| 26–27 | BE16 | Temps restant, minutes ; recalculé par le contrôleur |
+| 28–29 | BE16 | Grandeur moteur brute, pas puissance secteur |
+| 30–31 | BE16 | Grandeur de tension interne |
+| 32–33 | BE16 | Résultat du dernier balourd ; 9999 = initialisation/indisponibilité |
+| 34–35 | BE16 | Compteur d'énergie interne de séchage |
+| 36–39 | 2 x BE16 | Coefficients internes C/K ; aucune conversion en humidité ou kg validée |
+| 40–41 | BE16 | Statut moteur brut / diagnostic |
+| 42–43 | signé BE16 | Consigne moteur tr/min |
+| 44 | U8 | Non attribué |
+| 45 | U8 | Durée de lavage en minutes |
+| 46–47 | BE16 | Vitesse réelle du tambour tr/min |
+| 48 | U8 | Non attribué |
+| 49 | U8 | Seuil de balourd brut |
+| 50–51 | BE16 | Balourd instantané brut |
+| 52–59 | 8 octets | Suffixe brut, non attribué |
+
+### Codes programmes intégrés (CN6[3])
+
+| Hex | Programme | Hex | Programme |
+| --- | --- | --- | --- |
+| 01 | Lavage et séchage | 03 | Couette |
+| 05 | Mixte | 0A | Laine |
+| 0F | Express 15 | 13 | Délicat |
+| 14 | Bébé coton | 1C | Essorage |
+| 1D | Séchage seul | 27 | Rapide |
+| 2F | Coton | 30 | Synthétique |
+| 3E | i-Refresh | 43 | Coton 20 |
+| A4 | Eco 40-60 | | |
+
+La table des phases n'est pas globale. Par exemple, 07 correspond à un lavage/régulation thermique en Coton ou Mixte, mais à l'essorage intermédiaire en Express 15. Exemples Coton : 02 pesée, 1A essorage final, 1D préchauffage séchage, 1E séchage principal, 1F refroidissement, 23 fin signalée. Mixte : 02 pesée, 17 essorage final, 20 fin signalée. Express 15 : 12 essorage final, 1A fin signalée. Voir la fonction de décodage du YAML pour la liste par programme ; ne pas inférer un état de fin uniquement depuis un numéro de phase.
+
+### Options, énergie et limites
+
+Rinçage+ : sur Coton, la valeur initiale de CN6[6] passe de 2 à 5 suivant P0–P3. Les options de séchage et taches exploitent les signatures de début de cycle (programme, phase, cible, température, rinçages, durée lavage, temps restant). Un supplément de temps ne suffit pas à identifier un pictogramme dans tous les cas. Les références relatives aux autres familles de programmes sont signalées comme calculées ou ambiguës dans RC34.
+
+Le compteur chauffe séchage peut être reconstitué par CN2 8390[7] et 8398[0]. Le modèle issu de l'analyse des firmwares apparentés calcule U = floor(1000 x BE16(CN6[30:32]) / 1414) + 3 et P = floor(10 x U² / 345). La résistance nominale de 34,5 ohms est cohérente avec la pièce de séchage 0024000400 (1400 W / 220 V). Ce modèle ne constitue pas un wattmètre secteur ; la couverture, les phases, les états de chauffe et les lacunes sont pris en compte. Ne pas confondre le plafond d'essorage sélectionné avec la vitesse maximale atteinte.
+
+Restent ouverts : durée exacte sélectionnée de fin différée, code défaut transporté sur EAH0, niveaux de séchage actifs hors Coton et signatures positives taches Mixte/Synthétique. Pas de conversion validée kg/litres. Le firmware exact 2603 n'est pas disponible. La reconnaissance éventuelle de rapports E++ dans RC34 demeure un diagnostic, pas une preuve que ceux-ci sont émis par la machine.
+
+## 4. Congélateur — E++ 2.17
+
+Le module d'origine MK-QTWIFI-12 a été reflashé ; le contrôleur frigorifique est inchangé. Le logiciel émule la communication du module Wi-Fi d'origine. Le protocole est bidirectionnel, contrairement à CN6 du lave-linge testé.
+
+### Structure et contrôle d'intégrité
+
+~~~text
+FF FF | LEN | FLAGS | 5 octets adresse | TYPE | DATA | SUM
+~~~
+
+Index du corps après les deux octets FF : LEN=0, FLAGS=1, adresse=2..6, TYPE=7, DATA=8..LEN-1, SUM=LEN. LEN = 8 + taille DATA. Flags 00 = clair, 80 = XOR. Clé de protocole XOR répétée BD 5E AC 31, appliquée depuis TYPE jusqu'au dernier octet DATA. Ce mécanisme de protocole n'est pas un chiffrement moderne de sécurité. Dans le corps et SUM, chaque FF est échappé FF 55 sur le fil. Le préambule reste FF FF. SUM = somme modulo 256 du corps clair (LEN inclus, SUM exclu) ; en mode clair le code ajoute également 0x55 pour chaque FF du corps. Vérifier la somme après déséchappement et, si nécessaire, déchiffrement XOR.
+
+Exemple de requête d'état claire : FF FF 0A 00 00 00 00 00 00 01 4D 01 59. En exploitation V13, les échanges d'état utilisent la session XOR négociée.
+
+### Types de messages
+
+| Type requête → réponse | DATA / fonction |
+| --- | --- |
+| 61 → 62 | 0007, version de protocole |
+| 64 → 05 | 01CB04, négociation XOR |
+| 70 → 71 | TypeID sur 32 octets |
+| 01 → 02 | 4D01, lecture état ; réponse 6D01 sur 30 octets DATA |
+| 06 → 05 | Rapport spontané 7D01 sur 76 octets DATA, ACK |
+| 73 → 74 | Lecture alarmes, réponse 0F5A + masque 64 bits |
+| 04 → 05 | Rapport spontané d'alarme, ACK |
+| F0 → F1 | Demande d'état réseau, réponse 4 octets |
+| 01 / 5Dxx | Écriture d'un paramètre, commande BE16 + valeur BE16 |
+| 09 | Acquittement d'alarme, action manuelle uniquement |
+
+Profil Haier : DeviceType 16004, BD_275W Europe, version cartographie 1.0.3 ; TypeID de modèle 200861051C408504160400718001990000000000000071800162420000000040 (également contrôlé par le YAML). Les écritures sont bloquées si le profil ne correspond pas, si la session XOR est inactive ou si la réponse directe est périmée.
+
+### Rapport 6D01 (état court) et 7D01 (télémétrie)
+
+Offsets dans DATA, en incluant les deux octets de code 6D01 ou 7D01.
+
+| Rapport | Offset | Décodage |
+| --- | --- | --- |
+| Les deux | 10 | Consigne brute - 31 °C, valeurs 7/11/13/15/35 uniquement |
+| Les deux | 15 | Bit 3 S.Frz ; bit 4 Fresher Zone |
+| Les deux | 17 | Bit 1 porte ouverte |
+| 7D01 | 30–31 | Sonde réfrigération BE16 x 0,1 - 38 °C |
+| 7D01 | 36–37 | Sonde congélation, même conversion |
+| 7D01 | 38–39 | Sonde dégivrage LE16 x 0,1 - 38 °C (ordre particulier) |
+| 7D01 | 40–41 | Sonde ambiance BE16 x 0,1 - 38 °C |
+| 7D01 | 42–43 | Sonde compartiment convertible, même conversion |
+| 7D01 | 61 | Niveau ventilateur 0–10 |
+| 7D01 | 65 | Fréquence compresseur (Hz) |
+| 7D01 | 67 | Bits volets d'air, uniquement journalisés dans V13 ; affectation mécanique non vérifiée |
+| 7D01 | 71 | Bit 0 résistance chauffante |
+| 7D01 | 73 | Bit 0 éclairage |
+
+Les sondes 16 bits dépassant 880 sont indisponibles. Exemple de dégivrage observé : 86 00 → LE16 134 → -24,6 °C. La cartographie constructeur contient d'autres propriétés non exposées dans V13, notamment affichage. Aucun compteur de puissance/énergie n'est identifié dans ce profil.
+
+### Commandes du congélateur
+
+La V13 limite les écritures à 5D04 (consigne), 5D21 (S.Frz) et 5D24 (Fresher Zone). Les valeurs de consigne autorisées sont : 0007 = -24 °C, 000B = -20 °C, 000D = -18 °C, 000F = -16 °C (Eco), 0023 = +4 °C (Fridge). Les deux modes booléens utilisent 0000 / 0001. Les états des commandes ne sont pas optimistes : la lecture de l'appareil fait foi.
+
+### Alarmes 0F5A
+
+DATA = 0F 5A + 8 octets de masque ; bit n lu dans DATA[9 - floor(n/8)], masque 1 << (n % 8). Masque nul = aucune alarme signalée. Dictionnaire V13 : 0 sonde ambiance, 1 sonde réfrigération, 3 sonde congélation, 4 sonde convertible, 8 sonde dégivrage, 10 communication cartes, 12 ventilateur congélateur, 14 dégivrage congélateur, 18 dégivrage réfrigération, 33 porte ouverte. Les bits inconnus restent affichés par numéro.
+
+### Supervision V13
+
+Lecture 4D01 toutes les 5 s ; TypeID à 10 s lors de l'identification ; interrogation alarmes toutes les 120 s. Rapport détaillé spontané historiquement observé environ toutes les 75 s, indépendamment du polling. Timeout transaction 1500 ms, état direct périmé après 45 s, rapport détaillé périmé après 180 s, reconnexion après silence XOR de 120 s. Le firmware de la machine conserve la régulation et ses protections.
+
+## 5. Reproduction et références
+
+Les fichiers YAML constituent l'implémentation associée à ces notes. Les données proviennent des captures annotées de réglages réels, du recoupement entre bus, du manuel SAV, de la cartographie constructeur et de l'analyse des firmwares Renesas RL78 sous Ghidra (979/959 apparentés, pas 2603). Ne pas réutiliser les champs d'un modèle différent sans validation sur ses propres trames.
+
+- [ESPHome](https://github.com/esphome/esphome)
+- [LibreTiny](https://github.com/libretiny-eu/libretiny)
+- [ltchiptool](https://github.com/libretiny-eu/ltchiptool)
+- [Uplus Reborn](https://github.com/Zuz666/uplus-reborn)
+- [Zee Refrigerator Local](https://github.com/realzeepro/zee-refrigerator-local)
+
+Ces projets sont des références de travail ; ce dépôt n'est ni affilié à Haier, ni une implémentation officielle du constructeur.
