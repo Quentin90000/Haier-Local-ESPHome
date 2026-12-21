@@ -1,0 +1,8 @@
+secrets.yaml
+.esphome/
+.env
+*.bin
+*.uf2
+*.log
+*.pcap
+*.pcapng

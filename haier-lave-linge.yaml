@@ -1,0 +1,3120 @@
+esphome:
+  name: haier-lave-linge
+  friendly_name: Haier Lave-linge
+  on_boot:
+    priority: 600
+    then:
+      - lambda: |-
+          id(haier_boot_ms) = millis();
+          if (!id(v19_anomaly_cn2).empty())
+            ESP_LOGI("haier_anomaly", "Dernier contexte CN2 mémorisé : %s", id(v19_anomaly_cn2).c_str());
+          if (!id(v19_anomaly_cn6).empty())
+            ESP_LOGI("haier_anomaly", "Dernier contexte CN6 mémorisé : %s", id(v19_anomaly_cn6).c_str());
+          if (!id(v32_last_epp_fault).empty())
+            ESP_LOGI("haier_anomaly", "Dernier E++ 0F5A non nul mémorisé : %s (historique brut)", id(v32_last_epp_fault).c_str());
+          if (!id(v24_unparsed_cn6).empty())
+            ESP_LOGI("haier_anomaly", "Dernière séquence CN6 non reconnue : %s", id(v24_unparsed_cn6).c_str());
+  project:
+    name: haier.bus
+    version: "2.2.0-rc34"
+
+rtl87xx:
+  board: generic-rtl8710bn-2mb-788k
+  framework:
+    version: 1.14.0
+    source: /config/libretiny-haier-v121
+    loglevel: none
+    sdk_silent: all
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: false
+  power_save_mode: none
+  reboot_timeout: 0s
+  on_connect:
+    - lambda: |-
+        id(haier_wifi_ready) = true;
+        ++id(haier_wifi_connections);
+  on_disconnect:
+    - lambda: |-
+        id(haier_wifi_ready) = false;
+        ++id(haier_wifi_disconnects);
+
+api:
+  encryption:
+    key: !secret haier_lave_linge_api_key
+  reboot_timeout: 0s
+ota:
+  - platform: esphome
+    encryption:
+logger:
+  level: DEBUG
+  initial_level: INFO
+  baud_rate: 0
+  logs:
+    uart_debug: INFO
+    cn6_raw: INFO
+    haier_cross: INFO
+    haier_cn6: INFO
+
+globals:
+  - {id: v22_main_entry_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v22_main_anchor_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v22_main_anchor_s, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v22_capture_enabled, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v22_fault_trace_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v22_fault_trace_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v22_capture_cn2_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v22_capture_cn6_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v22_b0_target, type: int, restore_value: false, initial_value: '0'}
+  - {id: v110_cn6_cond, type: uint8_t, restore_value: false, initial_value: '255'}
+  - {id: v110_cn6_motor_word, type: uint16_t, restore_value: false, initial_value: '0'}
+  - {id: v110_delay_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v110_delay_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v110_delay_finished, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v22_mix_delay_state, type: int, restore_value: false, initial_value: '0'}
+  - {id: v22_mix_active_start_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: rc5_motor_status, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: rc5_motor_status_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v20_after_weigh, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v20_after_wash, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v20_preheat_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v20_drying_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v20_cool_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v20_phase_covered_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v20_phase_partial, type: bool, restore_value: false, initial_value: 'true'}
+  - {id: v20_last_program, type: int, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_duration_s, type: int, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_preheat_s, type: int, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_drying_s, type: int, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_cool_s, type: int, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_phase_coverage, type: float, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_weigh_a, type: int, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_weigh_b, type: int, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_initial, type: int, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_after_weigh, type: int, restore_value: true, initial_value: '-1'}
+  - {id: v20_last_full, type: bool, restore_value: true, initial_value: 'false'}
+  - {id: v19_dry_mask, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_high, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_high_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_low_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_seconds, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_dry_counter_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_candidate, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_dry_candidate_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_feedback, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v19_end_dry, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: v19_ref, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: v19_weighted, type: uint16_t, restore_value: false, initial_value: '0'}
+  - {id: v21_dry_voltage_word, type: uint16_t, restore_value: false, initial_value: '0'}
+  - {id: v21_dry_feedback_valid, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v191_motor_cn6, type: uint16_t, restore_value: false, initial_value: '0'}
+  - {id: v19_thermal_a, type: uint16_t, restore_value: false, initial_value: '0'}
+  - {id: v19_thermal_b, type: uint16_t, restore_value: false, initial_value: '0'}
+  - {id: v19_rinse_extra, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_initial_duration, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_initial_wash, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_initial_temp, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_initial_program, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_spray_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_cond_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_fan_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_hyd_tick, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_prev_mask, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: v19_dry_hyd_valid, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v19_dry_hyd_partial, type: bool, restore_value: false, initial_value: 'true'}
+  - {id: v19_cond_q, type: float, restore_value: false, initial_value: '0'}
+  - {id: v19_spray_q, type: float, restore_value: false, initial_value: '0'}
+  - {id: v19_auto_wh, type: double, restore_value: false, initial_value: '0'}
+  - {id: v19_auto_covered, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_auto_token, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_auto_tick, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_auto_prev, type: float, restore_value: false, initial_value: '0'}
+  - {id: v19_auto_phase, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_auto_valid, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v19_auto_active, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v19_auto_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v19_auto_program, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_auto_last_wh, type: double, restore_value: true, initial_value: '-1'}
+  - {id: v19_auto_last_cov, type: float, restore_value: true, initial_value: '-1'}
+  - {id: v19_cadence, type: float, restore_value: false, initial_value: '0'}
+  - {id: v19_cadence_n, type: int, restore_value: false, initial_value: '0'}
+  - {id: v22_cadence_edge_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: v22_option_dry, type: int, restore_value: false, initial_value: '0'}
+  - {id: v22_option_stain, type: int, restore_value: false, initial_value: '0'}
+  - {id: v22_option_rinse, type: int, restore_value: false, initial_value: '0'}
+  - {id: v22_option_refresh, type: int, restore_value: false, initial_value: '0'}
+  - {id: v19_cadence_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: v19_cadence_rem, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_cadence_phase, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_cadence_prog, type: int, restore_value: false, initial_value: '-1'}
+  - {id: v19_cadence_last, type: float, restore_value: false, initial_value: '0'}
+  - {id: v19_anomaly_count, type: uint32_t, restore_value: true, initial_value: '0'}
+  - id: v19_anomaly_cn2
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 200
+    initial_value: '""' 
+  - id: v19_anomaly_cn6
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 200
+    initial_value: '""' 
+  - id: v32_last_epp_fault
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 100
+    initial_value: '""'
+  - id: v24_unparsed_cn6
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 160
+    initial_value: '""'
+  - {id: stats_low_ms, type: double, restore_value: false, initial_value: '0'}
+  - {id: stats_mid_ms, type: double, restore_value: false, initial_value: '0'}
+  - {id: stats_spin_ms, type: double, restore_value: false, initial_value: '0'}
+  - {id: stats_fast_ms, type: double, restore_value: false, initial_value: '0'}
+  - {id: weigh_cmd_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: peak_final_target, type: int, restore_value: false, initial_value: '-1'}
+  - {id: stats_weigh_a, type: int, restore_value: false, initial_value: '-1'}
+  - {id: stats_weigh_b, type: int, restore_value: false, initial_value: '-1'}
+  - {id: stats_temp_max, type: int, restore_value: false, initial_value: '-1'}
+  - {id: stats_initial_rinses, type: int, restore_value: false, initial_value: '-1'}
+  - {id: stats_mix_initial, type: int, restore_value: false, initial_value: '-1'}
+  - {id: stats_mix_before, type: int, restore_value: false, initial_value: '-1'}
+  - {id: stats_mix_baseline_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: stats_mix_finished, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: stats_mix_finish_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: stats_start_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: stats_program, type: int, restore_value: false, initial_value: '-1'}
+  - {id: stats_completed, type: uint32_t, restore_value: true, initial_value: '0'}
+  - {id: stats_water_q1, type: float, restore_value: false, initial_value: '0'}
+  - {id: stats_water_q2, type: float, restore_value: false, initial_value: '0'}
+  - {id: stats_water_qboth, type: float, restore_value: false, initial_value: '0'}
+  - {id: stats_water_unknown, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: stats_heat_valid, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: stats_heat_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: stats_heat_last, type: int, restore_value: false, initial_value: '0'}
+  - {id: stats_heat_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: machine_state, type: int, restore_value: false, initial_value: '0'}
+  - {id: machine_shutdown_pending, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn2_rx_bytes, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_rx_last_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: haier_wifi_ready, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: haier_wifi_connections, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: haier_wifi_disconnects, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: haier_boot_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: haier_boot_grace_done, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: haier_watchdog_code, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_frames, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_discard, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_last_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_poweroff_seen_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+
+  - {id: cn6_rx_bytes, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_rx_last_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_log_omitted, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_req_8880, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_wr_0500, type: uint32_t, restore_value: false, initial_value: '0'}
+
+  - {id: cn2_lock_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn2_prev_lock, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn2_timing_valid, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn2_lock_sample_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_lock_start_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+
+  - {id: cn6_complete, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_short, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_rejected, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_pending, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_last_frame_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_last_long_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_kind, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_rinse_candidate, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_thermal_b_raw, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_thermal_15_raw, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_thermal_16_raw, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_program, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_phase, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_end_streak, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_remaining, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_set_temp, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_water_temp, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_water_target, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn2_water_adc, type: int, restore_value: false, initial_value: '-1'}
+  - {id: rc3_ntc_in, type: int, restore_value: false, initial_value: '-1'}
+  - {id: rc3_ntc_out, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_water_adc_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_fill_mask, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn2_fill_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: energy_motor_raw, type: uint16_t, restore_value: false, initial_value: '0'}
+  - {id: energy_motor_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: energy_cmd_known, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: energy_unknown_mask, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_hyd_extra_raw, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_hyd_extra_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_adc_refresh_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_wash_duration_raw, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: energy_token_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: energy_token, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: energy_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: energy_active, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: energy_valid, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: energy_partial, type: bool, restore_value: false, initial_value: 'true'}
+  - {id: energy_excluded, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: energy_start_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: energy_end_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: energy_tick_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: energy_covered_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: energy_heat_w, type: float, restore_value: false, initial_value: '1950.0'}
+  - {id: energy_p_base, type: float, restore_value: false, initial_value: '0'}
+  - {id: energy_p_motor, type: float, restore_value: false, initial_value: '0'}
+  - {id: energy_p_heat, type: float, restore_value: false, initial_value: '0'}
+  - {id: energy_p_fill, type: float, restore_value: false, initial_value: '0'}
+  - {id: energy_p_drain, type: float, restore_value: false, initial_value: '0'}
+  - {id: energy_wh_base, type: double, restore_value: false, initial_value: '0'}
+  - {id: energy_wh_motor, type: double, restore_value: false, initial_value: '0'}
+  - {id: energy_wh_heat, type: double, restore_value: false, initial_value: '0'}
+  - {id: energy_wh_fill, type: double, restore_value: false, initial_value: '0'}
+  - {id: energy_wh_drain, type: double, restore_value: false, initial_value: '0'}
+  - {id: energy_peak_w, type: float, restore_value: false, initial_value: '0'}
+  - {id: energy_last_wh, type: double, restore_value: false, initial_value: '-1'}
+  - {id: energy_total_wh, type: double, restore_value: true, initial_value: '0'}
+  - {id: hyd_active, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: hyd_seen, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: hyd_valid, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: hyd_partial, type: bool, restore_value: false, initial_value: 'true'}
+  - {id: hyd_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_mask, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_v1_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_v2_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_drain_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_fill_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_both_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_covered_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_start_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_end_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: hyd_pairs, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: mech_turns_est, type: double, restore_value: false, initial_value: '0'}
+  - {id: mech_covered_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: mech_start_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: mech_end_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: mech_b0_est_start, type: double, restore_value: false, initial_value: '0'}
+  - {id: mech_b0_covered_start, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_checksum_tail_nonzero, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_water_level, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_balance_threshold, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn6_speed_final_raw, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn6_oob_last, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_oob_live, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn6_finish_flag, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn6_seen_active, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn6_finished_latch, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn6_heat, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn6_pump, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn6_valve, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_shutdown_latched, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn2_speed_latest, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn2_speed_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: rc51_target_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_0100_word4_raw, type: int, restore_value: false, initial_value: '0'}
+  - {id: cn2_heat_command, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn2_heat_feedback, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: cn2_heat_command_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_heat_feedback_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_82b8_counter, type: int, restore_value: false, initial_value: '0'}
+
+  - {id: mech_session, type: int, restore_value: false, initial_value: '0'}
+  - {id: mech_partial, type: bool, restore_value: false, initial_value: 'true'}
+  - {id: mech_ticks, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: mech_rot_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: mech_peak, type: uint16_t, restore_value: false, initial_value: '0'}
+  - {id: mech_count_pairs, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: mech_speed_pairs, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: mech_b0_valid, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: mech_b0_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: mech_b0_count, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: mech_b0_clock, type: uint8_t, restore_value: false, initial_value: '0'}
+  - {id: mech_speed_valid, type: bool, restore_value: false, initial_value: 'false'}
+  - {id: mech_speed_prev, type: uint16_t, restore_value: false, initial_value: '0'}
+  - {id: mech_speed_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn2_lock_secondary, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_lock_secondary_ms, type: uint32_t, restore_value: false, initial_value: '0'}
+  - {id: cn6_unlock_raw, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_lock_command_raw, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_electric_raw, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_thermal_b_raw, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_speed_max_raw, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_speed_mid_raw, type: int, restore_value: false, initial_value: '-1'}
+  - {id: cn2_speed_min_raw, type: int, restore_value: false, initial_value: '-1'}
+
+uart:
+  - id: haier_uart
+    rx_pin:
+      number: PA29
+      inverted: false
+    baud_rate: 4800
+    data_bits: 8
+    parity: NONE
+    stop_bits: 1
+    rx_buffer_size: 1024
+    debug:
+      direction: RX
+      dummy_receiver: true
+      after:
+        timeout: 20ms
+        bytes: 64
+      sequence:
+        - lambda: |-
+            static uint8_t buf[80];
+            static size_t used = 0;
+            static uint8_t pending_addr = 0, pending_reg = 0, pending_len = 0;
+            static uint32_t previous_ms = 0;
+            if (bytes.empty()) return;
+            const uint32_t now = millis();
+            id(cn2_rx_bytes) += bytes.size();
+            id(cn2_rx_last_ms) = now;
+            struct RecentBlock {
+              uint32_t end, ms;
+              uint8_t n, data[64];
+              bool logged;
+            };
+            static RecentBlock recent[8] = {};
+            static unsigned recent_next=0, recent_count=0;
+            auto capture_active = [&]() {
+              return id(v22_capture_enabled) ||
+                (id(v22_fault_trace_seen) && uint32_t(now-id(v22_fault_trace_ms))<8000);
+            };
+            auto emit_recent = [&]() {
+              for (unsigned k=0;k<recent_count;++k) {
+                auto &r=recent[(recent_next+8-recent_count+k)%8];
+                if (r.logged || uint32_t(now-r.ms)>2500) continue;
+                char hex[192]; const char *digits="0123456789ABCDEF";
+                size_t j=0;
+                for (size_t i=0;i<r.n;++i) {
+                  if (i) hex[j++]=' ';
+                  hex[j++]=digits[r.data[i]>>4]; hex[j++]=digits[r.data[i]&15];
+                }
+                hex[j]='\0';
+                ESP_LOGI("uart_debug", "<<< %s | end=%lu ms=%lu",hex,(unsigned long)r.end,(unsigned long)r.ms);
+                id(v22_capture_cn2_ms)=now;
+                r.logged=true;
+              }
+            };
+            for (size_t base=0;base<bytes.size();base+=64) {
+              auto &r=recent[recent_next];
+              r.n=uint8_t(std::min(size_t(64),bytes.size()-base));
+              r.end=uint32_t(id(cn2_rx_bytes)-bytes.size()+base+r.n);
+              r.ms=now; r.logged=false;
+              for (size_t i=0;i<r.n;++i) r.data[i]=bytes[base+i];
+              recent_next=(recent_next+1)%8;
+              if (recent_count<8) ++recent_count;
+              if (capture_active()) emit_recent();
+            }
+
+            if (id(machine_state) == 3 || id(machine_state) == 5) {
+              id(machine_state) = 0;
+              id(machine_shutdown_pending) = false;
+              id(cn2_speed).publish_state(NAN);
+              id(cn2_target).publish_state(NAN);
+              id(cn2_rotating).invalidate_state();
+              id(cn2_lock_candidate).invalidate_state();
+              id(cn2_drain_candidate).invalidate_state();
+              id(cn2_valve_01).invalidate_state();
+              id(cn2_valve_04).invalidate_state();
+              id(cn2_heat_command_ms) = 0;
+              id(cn2_heat_feedback_ms) = 0;
+              id(cn2_count_1).publish_state(NAN);
+              id(cn2_count_3).publish_state(NAN);
+              id(cn2_count_4).publish_state(NAN);
+              id(cn2_speed_ms) = 0;
+              id(rc51_target_ms) = 0;
+              id(cn2_water_adc_ms) = 0;
+              id(rc5_motor_status_ms) = 0;
+              id(weigh_cmd_ms) = 0;
+              id(cn2_adc_refresh_ms) = 0;
+              id(rc3_ntc_in) = id(rc3_ntc_out) = -1;
+              id(v19_dry_ms) = id(v19_dry_low_ms) = id(v19_dry_high_ms) = 0;
+              id(cn2_fill_ms) = 0;
+              id(cn2_lock_seen) = false;
+              id(cn2_timing_valid) = false;
+            }
+            if (uint32_t(now - previous_ms) > 2000) {
+              id(cn2_discard) += used;
+              used = 0;
+              pending_addr = 0;
+            }
+            previous_ms = now;
+
+            auto crc_ok = [](const uint8_t *p, size_t n) -> bool {
+              uint16_t crc = 0;
+              for (size_t i = 0; i < n - 2; ++i) {
+                crc ^= p[i];
+                for (int bit = 0; bit < 8; ++bit)
+                  crc = (crc >> 1) ^ ((crc & 1) ? 0xA001 : 0);
+              }
+              return crc == ((uint16_t(p[n-2]) << 8) | p[n-1]);
+            };
+            auto be16 = [](const uint8_t *p) -> uint16_t {
+              return (uint16_t(p[0]) << 8) | p[1];
+            };
+            auto hyd_close_interval = [&](uint32_t t) {
+              if (!id(hyd_active) || !id(hyd_valid)) return;
+              const uint32_t dt = uint32_t(t - id(hyd_ms));
+              if (dt > 3000) {
+                id(hyd_partial) = true;
+                id(hyd_valid) = false;
+                return;
+              }
+              if (dt == 0) return;
+              const uint8_t m = id(hyd_mask);
+              if (m & 0x01) id(hyd_v1_ms) += dt;
+              if (m & 0x02) id(v19_spray_ms) += dt;
+              if (m & 0x04) id(hyd_v2_ms) += dt;
+              if (m & 0x08) id(hyd_drain_ms) += dt;
+              if (m & 0x07) id(hyd_fill_ms) += dt;
+              if ((m & 0x05) == 0x05) id(hyd_both_ms) += dt;
+              id(hyd_covered_ms) += dt;
+              ++id(hyd_pairs);
+              id(hyd_ms) = t;
+            };
+            auto consume = [&](size_t n) {
+              for (size_t i = n; i < used; ++i) buf[i-n] = buf[i];
+              used -= n;
+            };
+            auto reject = [&]() {
+              ++id(cn2_discard);
+              consume(1);
+              pending_addr = 0;
+            };
+            auto accepted = [&]() {
+              if (id(cn2_frames) && uint32_t(now - id(cn2_last_ms)) > 5000) {
+                id(cn2_shutdown_latched) = false;
+                id(cn6_seen_active) = false;
+                id(cn6_end_streak) = 0;
+              }
+              ++id(cn2_frames);
+              id(cn2_last_ms) = now;
+            };
+            auto raw = [](auto &entity, const uint8_t *p, size_t n) {
+              if (!id(v22_capture_enabled)) return;
+              char s[193];
+              const char *hex = "0123456789ABCDEF";
+              size_t j = 0;
+              for (size_t i = 0; i < n && i < 64; ++i) {
+                if (i) s[j++] = ' ';
+                s[j++] = hex[p[i] >> 4];
+                s[j++] = hex[p[i] & 15];
+              }
+              s[j] = '\0';
+              if (entity->state != s) entity->publish_state(s);
+            };
+            static uint32_t published[12] = {};
+            static bool published_once[12] = {};
+            auto due = [&](size_t i) {
+              if (published_once[i] && uint32_t(now - published[i]) < 1000) return false;
+              published_once[i] = true;
+              published[i] = now;
+              return true;
+            };
+            auto record_cn2_candidate = [&](uint16_t key, const uint8_t *p, size_t n) {
+              char msg[100];
+              int pos = snprintf(msg, sizeof(msg), "%04X P=%02X F=%02X ", key, id(cn6_program), id(cn6_phase));
+              for (size_t j=0; j<n && pos>=0 && pos+2<int(sizeof(msg)); ++j)
+                pos += snprintf(msg+pos, sizeof(msg)-pos, "%02X", p[j]);
+              static uint32_t last_save = 0;
+              if (!last_save || uint32_t(now-last_save)>=60000) {
+                std::string snapshot=msg;
+                if (id(cn6_kind)==1 && uint32_t(now-id(cn6_last_long_ms))<=3000) {
+                  snapshot += " CN6=";
+                  for (char c : id(cn6_raw_frame).state) if (c!=' ') snapshot += c;
+                }
+                if (id(v19_anomaly_cn2)!=snapshot) {
+                  id(v19_anomaly_cn2)=snapshot; ++id(v19_anomaly_count); last_save=now;
+                  ESP_LOGW("haier_anomaly", "Signature CN2 candidate: %s", snapshot.c_str());
+                  if (!id(v22_fault_trace_seen) || uint32_t(now-id(v22_fault_trace_ms))>=60000) {
+                    id(v22_fault_trace_seen)=true;
+                    id(v22_fault_trace_ms)=now;
+                    ESP_LOGI("haier_anomaly", "Capture automatique CN2/CN6 : 8 s");
+                  }
+                }
+              }
+            };
+            auto response = [&](uint8_t a, uint8_t r, const uint8_t *p, size_t n) {
+              const uint16_t key = (uint16_t(a) << 8) | r;
+              bool suspicious = false;
+              if (key == 0x82A0 && n == 3) suspicious = p[1] != 0;
+              if (key == 0x82B0 && n == 8) suspicious = p[4] || p[5] || p[6] || p[7];
+              if (key == 0x82B8 && n == 10) suspicious = p[3] || p[4] || p[9];
+              if (key == 0x8398 && n == 8) suspicious = p[1] || p[2] || p[4];
+              if (key == 0x8190 && n == 8) suspicious = p[2] || p[4] || (p[3]!=0 && p[3]!=0x20);
+              if (suspicious) record_cn2_candidate(key, p, n);
+              switch (key) {
+                case 0x8180:
+                  if (n == 8) {
+                    id(cn2_speed_latest) = be16(p);
+                    id(cn2_speed_ms) = now;
+                    const uint16_t speed = be16(p);
+                    const uint16_t vmax = be16(p+2), vmid = be16(p+4), vmin = be16(p+6);
+                    const bool ordered = vmax != 0x0800 && vmin <= vmid && vmid <= vmax;
+                    id(cn2_speed_max_raw) = ordered ? int(vmax) : -1;
+                    id(cn2_speed_mid_raw) = ordered ? int(vmid) : -1;
+                    id(cn2_speed_min_raw) = ordered ? int(vmin) : -1;
+                    if (id(mech_session) == 1) {
+                      if (speed <= 2000) {
+                        if (speed > id(mech_peak)) id(mech_peak) = speed;
+                        if (id(mech_speed_valid)) {
+                          const uint32_t dt = uint32_t(now - id(mech_speed_ms));
+                          if (dt > 0 && dt <= 3000) {
+                            id(mech_turns_est) += (double(id(mech_speed_prev)) + speed) * dt / 120000.0;
+                            id(mech_covered_ms) += dt;
+                            if (id(mech_speed_prev) != 0 && speed != 0) id(mech_rot_ms) += dt;
+                            else if (id(mech_speed_prev) != 0 || speed != 0) id(mech_rot_ms) += dt / 2;
+                            const double a = id(mech_speed_prev), b = speed;
+                            const double lo = std::min(a,b), hi = std::max(a,b);
+                            auto above = [&](double threshold) -> double {
+                              if (lo >= threshold) return double(dt);
+                              if (hi <= threshold) return 0.0;
+                              return double(dt) * (hi-threshold)/(hi-lo);
+                            };
+                            const double rot = (a>0 && b>0) ? double(dt) : ((a>0 || b>0) ? double(dt/2) : 0.0);
+                            const double t100 = std::min(rot, above(100));
+                            const double t400 = std::min(t100, above(400));
+                            const double t1000 = std::min(t400, above(1000));
+                            id(stats_low_ms) += rot - t100;
+                            id(stats_mid_ms) += t100 - t400;
+                            id(stats_spin_ms) += t400;
+                            id(stats_fast_ms) += t1000;
+                            ++id(mech_speed_pairs);
+                          } else if (dt > 3000) id(mech_partial) = true;
+                        }
+                        id(mech_speed_prev) = speed;
+                        id(mech_speed_ms) = now;
+                        id(mech_speed_valid) = true;
+                      } else {
+                        id(mech_partial) = true;
+                        id(mech_speed_valid) = false;
+                      }
+                    }
+                  }
+                  if (n == 8 && due(0)) {
+                    id(cn2_speed).publish_state(be16(p));
+                    id(cn2_rotating).publish_state(be16(p) != 0);
+                    raw(id(cn2_raw_8180), p, n);
+                  }
+                  break;
+                case 0x82A0:
+                  if (n == 3) {
+                    id(cn2_water_adc) = p[2];
+                    id(cn2_water_adc_ms) = now;
+                    if (uint32_t(now - id(cn2_lock_sample_ms)) > 5000) {
+                      id(cn2_lock_seen) = false;
+                      id(cn2_timing_valid) = false;
+                    }
+                    id(cn2_lock_sample_ms) = now;
+                    if (p[0] == 0x19 || p[0] == 0x1A) {
+                      bool locked = p[0] == 0x1A;
+                      if (locked && id(mech_session) != 1) {
+                        id(mech_session) = 1;
+                        id(hyd_active) = true;
+                        id(hyd_seen) = true;
+                        id(hyd_valid) = id(cn2_fill_ms) != 0 &&
+                          uint32_t(now - id(cn2_fill_ms)) <= 3000;
+                        id(hyd_partial) = !(id(cn2_lock_seen) && !id(cn2_prev_lock)) || !id(hyd_valid);
+                        id(hyd_mask) = uint8_t(id(cn2_fill_mask));
+                        id(v19_spray_ms) = id(v19_cond_ms) = id(v19_fan_ms) = 0;
+                        id(v19_dry_hyd_valid) = false;
+                        id(v19_dry_hyd_partial) = id(hyd_partial);
+                        id(v19_spray_q) = 0.0f;
+                        id(v19_cond_q) = 0.0f;
+                        id(v19_dry_seconds) = -1; id(v19_dry_candidate) = -1; id(v19_dry_counter_ms)=0;
+                        id(v19_dry_high_ms) = id(v19_dry_low_ms) = 0;
+                        id(v19_rinse_extra) = -1;
+                        id(v19_initial_program) = -1;
+                        id(v19_initial_duration) = id(v19_initial_temp) = id(v19_initial_wash) = -1;
+                        id(v20_after_weigh) = id(v20_after_wash) = -1;
+                        id(v20_preheat_ms) = id(v20_drying_ms) = id(v20_cool_ms) = 0;
+                        id(v20_phase_covered_ms) = 0;
+                        id(v20_phase_partial) = !(id(cn2_lock_seen) && !id(cn2_prev_lock));
+                        id(v19_cadence_n) = 0; id(v22_cadence_edge_seen)=false;
+                        id(v19_cadence_rem) = -1;
+                        id(hyd_ms) = now;
+                        id(hyd_start_ms) = now;
+                        id(hyd_end_ms) = now;
+                        id(hyd_v1_ms) = 0;
+                        id(hyd_v2_ms) = 0;
+                        id(hyd_drain_ms) = 0;
+                        id(hyd_fill_ms) = 0;
+                        id(hyd_both_ms) = 0;
+                        id(hyd_covered_ms) = 0;
+                        id(hyd_pairs) = 0;
+                        id(mech_partial) = !(id(cn2_lock_seen) && !id(cn2_prev_lock));
+                        id(mech_ticks) = 0;
+                        id(mech_turns_est) = 0;
+                        id(mech_covered_ms) = 0;
+                        id(mech_start_ms) = now;
+                        id(v22_mix_delay_state)=0; id(v22_mix_active_start_ms)=0;
+                        id(mech_end_ms) = now;
+                        id(stats_low_ms) = id(stats_mid_ms) = id(stats_spin_ms) = id(stats_fast_ms) = 0;
+                        id(stats_weigh_a) = id(stats_weigh_b) = -1;
+                        id(weigh_cmd_ms) = 0;
+                        id(peak_final_target) = -1;
+                        id(stats_temp_max) = id(stats_initial_rinses) = -1;
+                        id(stats_mix_initial) = id(stats_mix_before) = -1;
+                        id(stats_mix_baseline_ms) = id(stats_mix_finish_ms) = 0;
+                        id(stats_mix_finished) = false;
+                        id(stats_start_seen) = id(cn2_lock_seen) && !id(cn2_prev_lock);
+                        id(stats_program) = -1;
+                        id(stats_water_q1) = 0.0f;
+                        id(stats_water_q2) = 0.0f;
+                        id(stats_water_qboth) = 0.0f;
+                        id(stats_water_unknown) = (id(cn2_fill_mask) & 0xF0) != 0 || (id(cn2_fill_mask) & 0x07) == 0x07;
+                        id(stats_heat_seen) = false;
+                        id(stats_heat_valid) = id(stats_start_seen);
+                        id(stats_heat_last) = 0;
+                        id(stats_heat_ms) = 0;
+                        id(mech_rot_ms) = 0;
+                        id(mech_peak) = 0;
+                        id(mech_count_pairs) = 0;
+                        id(mech_speed_pairs) = 0;
+                        id(mech_b0_valid) = false;
+                        id(mech_speed_valid) = false;
+                      } else if (!locked && id(mech_session) == 1) {
+                        if (id(hyd_active)) {
+                          if (id(hyd_valid)) hyd_close_interval(now);
+                          else id(hyd_partial) = true;
+                          if (!id(cn2_lock_seen)) id(hyd_partial) = true;
+                          id(hyd_active) = false;
+                          id(hyd_valid) = false;
+                          id(hyd_end_ms) = now;
+                        }
+                        if (!id(cn2_lock_seen)) id(mech_partial) = true;
+                        if (!id(stats_heat_seen) || uint32_t(now-id(stats_heat_ms)) > 5000) id(stats_heat_valid) = false;
+                        id(mech_session) = 2;
+                        id(mech_end_ms) = now;
+                        id(mech_b0_valid) = false;
+                        id(mech_speed_valid) = false;
+                      }
+                      if (id(cn2_lock_seen) && locked != id(cn2_prev_lock)) {
+                        if (locked) {
+                          id(cn2_lock_start_ms) = now;
+                          id(cn2_timing_valid) = true;
+                        } else {
+                          if (id(cn2_timing_valid)) {
+                            id(cn2_last_lock_duration).publish_state(
+                              uint32_t(now - id(cn2_lock_start_ms)) / 1000.0f);
+                          }
+                          id(cn2_timing_valid) = false;
+                        }
+                      }
+                      id(cn2_prev_lock) = locked;
+                      id(cn2_lock_seen) = true;
+                    } else {
+                      if (id(hyd_active)) {
+                        id(hyd_partial) = true;
+                        id(hyd_valid) = false;
+                      }
+                      if (id(mech_session) == 1) id(mech_partial) = true;
+                      id(cn2_lock_seen) = false;
+                      id(cn2_timing_valid) = false;
+                    }
+                  }
+                  if (n == 3 && due(1)) {
+                    id(cn2_mains_candidate).publish_state(p[2]);
+                    id(cn2_status).publish_state(p[0]);
+                    if (p[0] == 0x19 || p[0] == 0x1A)
+                      id(cn2_lock_candidate).publish_state(p[0] == 0x1A);
+                    else id(cn2_lock_candidate).invalidate_state();
+                    raw(id(cn2_raw_82a0), p, n);
+                  }
+                  break;
+                case 0x82B0:
+                  if (n == 8) {
+                    id(cn2_hyd_extra_raw) = p[1];
+                    id(cn2_hyd_extra_ms) = now;
+                  }
+                  if (n == 8 && due(2)) {
+                    id(cn2_count_1).publish_state(p[0]);
+                    id(cn2_count_3).publish_state(p[2]);
+                    id(cn2_count_4).publish_state(p[3]);
+                    raw(id(cn2_raw_82b0), p, n);
+                  }
+                  break;
+                case 0x8188:
+                  if (n == 8 && id(mech_session)==1 && id(stats_start_seen) && id(cn6_kind)==1 &&
+                      uint32_t(now-id(cn6_last_long_ms))<=2500 && id(cn6_phase)==2 &&
+                      (id(cn6_program)==0x2F || id(cn6_program)==0x05) &&
+                      id(weigh_cmd_ms) && uint32_t(now-id(weigh_cmd_ms))<=5000 &&
+                      id(v20_after_weigh)<0 && be16(p+2)>0 && be16(p+2)!=0xFFFF) {
+                    const int value = be16(p+2);
+                    if (value != id(stats_weigh_a)) ESP_LOGD("haier_cross", "81 88 mot supplémentaire=%d phase=%02X", value, unsigned(id(cn6_phase)));
+                    if (value != id(stats_weigh_a)) {
+                      static const uint16_t thresholds[3][7]={{352,399,433,472,514,555,576},{362,395,426,455,482,503,538},{301,339,370,401,440,482,516}};
+                      unsigned cls[3]={1,1,1};
+                      for(unsigned k=0;k<3;++k) while(cls[k]<8 && value>=thresholds[k][cls[k]-1]) ++cls[k];
+                      ESP_LOGI("haier_weigh", "Classes de reference 8 kg A/B/C : %u/%u/%u (EAH0 non calibre)",cls[0],cls[1],cls[2]);
+                    }
+                    id(stats_weigh_a) = value;
+                  }
+                  if (n == 8 && due(3)) {
+
+                    const uint16_t angle_raw = be16(p+4);
+                    const int32_t angle = angle_raw >= 32768 ? int32_t(angle_raw) - 65536 : int32_t(angle_raw);
+                    id(cn2_angle_signed).publish_state(abs(angle) >= 32400 ? NAN : float(angle));
+
+                    id(cn2_irregularity_raw).publish_state(be16(p) == 0xFFFF ? NAN : float(be16(p)));
+                    raw(id(cn2_raw_8188), p, n);
+                  }
+                  break;
+                case 0x8190:
+                  if (n == 8) {
+                    id(cn2_thermal_b_raw) = p[1];
+                    const uint8_t motor_status = uint8_t(((p[3] & 0xEF) | ((p[2] & 1) << 4)) & 0xDF);
+                    const bool previous_fresh = id(rc5_motor_status_ms) &&
+                        uint32_t(now - id(rc5_motor_status_ms)) <= 5000;
+                    if (motor_status != 0 && (!previous_fresh || motor_status != id(rc5_motor_status))) {
+                      const bool f7_counter_class = (motor_status & 0xF3)!=0;
+                      ESP_LOGW("haier_anomaly", "Statut moteur inhabituel : %02X ; %s ; défaut bandeau non lu",
+                        unsigned(motor_status), f7_counter_class?"classe comptabilisée D60F (donneurs)":"récupération sans incrément D60F (donneurs)");
+                    }
+                    id(rc5_motor_status) = motor_status;
+                    id(rc5_motor_status_ms) = now;
+                  }
+                  if (n == 8 && due(4)) {
+                    id(cn2_ipm_candidate).publish_state(p[0]);
+                    raw(id(cn2_raw_8190), p, n);
+                  }
+                  break;
+                case 0x8198:
+                  if (n == 8 && due(5)) {
+                    id(cn2_dc_candidate).publish_state(be16(p+3));
+                    id(cn2_current_candidate).publish_state(be16(p+5));
+                    raw(id(cn2_raw_8198), p, n);
+                  }
+                  break;
+                case 0x81B0:
+                  if (n == 8) {
+                    if (id(mech_session)==1 && id(stats_start_seen) && id(cn6_kind)==1 &&
+                      uint32_t(now-id(cn6_last_long_ms))<=2500 && id(cn6_phase)==2 &&
+                      (id(cn6_program)==0x2F || id(cn6_program)==0x05) &&
+                      id(weigh_cmd_ms) && uint32_t(now-id(weigh_cmd_ms))<=5000 &&
+                      id(v20_after_weigh)<0 && be16(p+4)>0 && be16(p+4)!=0xFFFF) {
+                      const int value = be16(p+4);
+                      if (value != id(stats_weigh_b)) ESP_LOGD("haier_cross", "81 B0 mot supplémentaire=%d phase=%02X", value, unsigned(id(cn6_phase)));
+                      id(stats_weigh_b) = value;
+                    }
+                    id(energy_motor_raw) = be16(p+2);
+                    id(energy_motor_ms) = now;
+                  }
+                  if (n == 8 && id(mech_session) == 1) {
+                    if (id(mech_b0_valid) && id(v22_b0_target)!=0 && id(cn2_speed_latest)>0 && uint32_t(now-id(rc51_target_ms))<=3000) {
+                      const uint32_t dt = uint32_t(now - id(mech_b0_ms));
+                      const unsigned dc = uint8_t(p[0] - id(mech_b0_count));
+                      const unsigned clock = uint8_t(p[1] - id(mech_b0_clock));
+                      const int expected_clock = int((dt + 5) / 10);
+                      const int clock_diff = abs(int(clock) - expected_clock);
+                      const uint32_t covered = id(mech_covered_ms) - id(mech_b0_covered_start);
+                      const bool time_ok = dt >= 500 && dt <= 2400 && clock > 0 && clock_diff <= 25;
+                      if (time_ok && covered + 350 >= dt && covered <= dt + 350 &&
+                          id(mech_speed_valid) && uint32_t(now - id(mech_speed_ms)) <= 1000) {
+                        const double expected = 12.0 * (id(mech_turns_est) - id(mech_b0_est_start)) * (10.0 * clock / dt);
+                        const int delta = int(expected + 0.5) - int(dc);
+                        const int mod = ((delta % 256) + 256) % 256;
+                        const int err = std::min(mod, 256 - mod);
+                        ++id(mech_count_pairs);
+                        ESP_LOGD("haier_cross", "81B0 dt=%lu clock=%u count=%u expected_ticks=%.1f modulo_error=%d",
+                          (unsigned long)dt, clock, dc, expected, err);
+                      }
+                    }
+                    id(mech_b0_count) = p[0];
+                    id(mech_b0_clock) = p[1];
+                    id(mech_b0_ms) = now;
+                    id(mech_b0_est_start) = id(mech_turns_est);
+                    id(mech_b0_covered_start) = id(mech_covered_ms);
+                    id(mech_b0_valid) = id(v22_b0_target)!=0 && uint32_t(now-id(rc51_target_ms))<=3000;
+                  }
+                  if (n == 8 && due(6)) {
+                    id(cn2_motor_power_candidate).publish_state(be16(p+2));
+                    id(cn2_rotation_counter).publish_state(p[0]);
+                    id(cn2_time_counter).publish_state(p[1]);
+                    raw(id(cn2_raw_81b0), p, n);
+                  }
+                  break;
+                case 0x82B8:
+                  if (n == 10) {
+                    id(cn2_82b8_counter) = be16(p);
+                    if (id(mech_session) == 1) {
+                      const int c = be16(p);
+                      if (!id(stats_heat_seen)) {
+                        if (c != 0 || uint32_t(now-id(mech_start_ms)) > 10000) id(stats_heat_valid) = false;
+                        id(stats_heat_seen) = true;
+                      } else {
+                        const uint32_t dt = uint32_t(now-id(stats_heat_ms));
+                        if (c < id(stats_heat_last) || uint32_t(c-id(stats_heat_last)) > dt/1000+2) id(stats_heat_valid) = false;
+                      }
+                      id(stats_heat_last) = c;
+                      id(stats_heat_ms) = now;
+                    }
+                    id(cn2_electric_raw) = p[2];
+                    id(cn2_heat_feedback) = p[5] == 1;
+                    id(cn2_heat_feedback_ms) = now;
+                    if (due(7)) raw(id(cn2_raw_82b8), p, n);
+                  }
+                  break;
+                case 0x8390:
+                  if (n == 8) {
+                    static const uint16_t ntc[] = {
+                      1196,1195,1193,1191,1189,1187,1185,1184,1182,1180,1178,1176,1175,1173,1171,1169,
+                      1168,1166,1164,1162,1161,1159,1157,1155,1154,1152,1150,1149,1147,1145,1143,1142,
+                      1140,1138,1137,1135,1133,1132,1130,1128,1127,1125,1123,1122,1120,1119,1117,1115,
+                      1114,1112,1110,1109,1107,1106,1104,1102,1101,1099,1098,1096,1094,1093,1091,1090,
+                      1088,1087,1085,1084,1082,1080,1079,1077,1076,1074,1073,1071,1070,1068,1067,1065,
+                      1064,1062,1061,1059,1058,1056,1055,1053,1052,1050,1049,1047,1046,1044,1043,1041,
+                      1040,1038,1037,1036,1034,1033,1031,1030,1028,1027,1025,1024,1023,1021,1020,1018,
+                      1017,1015,1014,1013,1011,1010,1008,1007,1006,1004,1003,1001,1000,999,997,996,
+                      994,993,992,990,989,987,986,985,983,982,981,979,978,977,975,974,
+                      972,971,970,968,967,966,964,963,962,960,959,958,956,955,954,952,
+                      951,950,948,947,946,944,943,942,940,939,938,937,935,934,933,931,
+                      930,929,927,926,925,923,922,921,920,918,917,916,914,913,912,911,
+                      909,908,907,905,904,903,902,900,899,898,897,895,894,893,891,890,
+                      889,888,886,885,884,883,881,880,879,878,876,875,874,873,871,870,
+                      869,868,866,865,864,863,861,860,859,858,856,855,854,853,851,850,
+                      849,848,846,845,844,843,841,840,839,838,836,835,834,833,832,830,
+                      829,828,827,825,824,823,822,820,819,818,817,816,814,813,812,811,
+                      809,808,807,806,804,803,802,801,800,798,797,796,795,793,792,791,
+                      790,789,787,786,785,784,782,781,780,779,778,776,775,774,773,771,
+                      770,769,768,767,765,764,763,762,760,759,758,757,756,754,753,752,
+                      751,749,748,747,746,744,743,742,741,740,738,737,736,735,733,732,
+                      731,730,729,727,726,725,724,722,721,720,719,717,716,715,714,712,
+                      711,710,709,708,706,705,704,703,701,700,699,698,696,695,694,693,
+                      691,690,689,688,686,685,684,683,681,680,679,678,676,675,674,673,
+                      671,670,669,667,666,665,664,662,661,660,659,657,656,655,654,652,
+                      651,650,648,647,646,645,643,642,641,639,638,637,635,634,633,632,
+                      630,629,628,626,625,624,622,621,620,619,617,616,615,613,612,611,
+                      609,608,607,605,604,603,601,600,599,597,596,595,593,592,591,589,
+                      588,586,585,584,582,581,580,578,577,576,574,573,571,570,569,567,
+                      566,565,563,562,560,559,558,556,555,553,552,550,549,548,546,545,
+                      543,542,540,539,538,536,535,533,532,530,529,527,526,525,523,522,
+                      520,519,517,516,514,513,511,510,508,507,505,504,502,501,499,498,
+                      496,495,493,492,490,488,487,485,484,482,481,479,478,476,474,473,
+                      471,470,468,466,465,463,462,460,458,457,455,453,452,450,448,447,
+                      445,443,442,440,438,437,435,433,432,430,428,427,425,423,421,420,
+                      418,416,414,413,411,409,407,405,404,402,400,398,396,395,393,391,
+                      389,387,385,383,381,380,378,376,374,372,370,368,366,364,362,360,
+                      358,356,354,352,350,348,346,345,342,340,338,336,334,332,329,327,
+                      325,323,321,319,316,314,312,310,308,305,303,301,298,296,294,291,
+                      289,287,284,282,280,277,275,272,270,267,265,262,260,257,254,252,
+                      249,247,244,241,238,236,233,230,227,224,222,219,216,213,210,207,
+                      204,201,198,195,191,188,185,182,178,175,172,168,165,161,158,154,
+                      151,147,143,139,136,132,128,124,120,116,111,107
+                    };
+                    const unsigned ai = unsigned(p[0])*4u+p[1];
+                    const unsigned ao = unsigned(p[2])*4u+p[3];
+                    id(rc3_ntc_in) = p[1]<=3 && ai>=290 && ai<=963 ? int(ntc[ai-290]) : -1;
+                    id(rc3_ntc_out) = p[3]<=3 && ao>=679 && ao<=973 ? int(ntc[ao-290]) : -1;
+                    id(cn2_adc_refresh_ms) = now;
+                    id(v19_dry_high) = p[7];
+                    id(v19_dry_high_ms) = now;
+                    id(cn2_lock_secondary) = p[6];
+                    id(cn2_lock_secondary_ms) = now;
+                  }
+                  if (n == 8 && due(8)) {
+                    id(cn2_adc_candidate_1).publish_state(p[1] <= 3 ? (p[0] << 2) | p[1] : NAN);
+                    id(cn2_adc_candidate_2).publish_state(p[3] <= 3 ? (p[2] << 2) | p[3] : NAN);
+                    id(cn2_adc_candidate_3).publish_state(p[5] <= 3 ? (p[4] << 2) | p[5] : NAN);
+                    id(cn2_status_secondary).publish_state(p[6]);
+                    raw(id(cn2_raw_8390), p, n);
+                  }
+                  break;
+                case 0x8398:
+                  if (n == 8) {
+                    id(v19_dry_low_ms) = now;
+                    id(v19_dry_feedback) = p[3] == 1;
+                    id(v21_dry_feedback_valid) = p[3] <= 1;
+                    if (id(v19_dry_high_ms) && uint32_t(now-id(v19_dry_high_ms)) <= 750) {
+                      const int v = (int(id(v19_dry_high)) << 8) | p[0];
+                      const int old = id(v19_dry_seconds);
+                      const uint32_t age = uint32_t(now-id(v19_dry_counter_ms));
+                      if (old >= 0 && v >= old && uint32_t(v-old)<=age/1000+3 && age<=5000) {
+                        id(v19_dry_seconds)=v; id(v19_dry_counter_ms)=now; id(v19_dry_candidate)=-1;
+                      } else if (id(v19_dry_candidate)>=0 && v>=id(v19_dry_candidate) &&
+                          v-id(v19_dry_candidate)<=3 && uint32_t(now-id(v19_dry_candidate_ms))<=3000) {
+                        if (old<0 || age>5000 || v>=old || (v==0 && !id(v19_dry_feedback))) {
+                          id(v19_dry_seconds)=v; id(v19_dry_counter_ms)=now; id(v19_dry_candidate)=-1;
+                        }
+                      } else { id(v19_dry_candidate)=v; id(v19_dry_candidate_ms)=now; }
+                    }
+                    if (due(9)) raw(id(cn2_raw_8398), p, n);
+                  }
+                  break;
+                default: break;
+              }
+            };
+            auto write_frame = [&](uint8_t a, uint8_t r, const uint8_t *p, size_t n) {
+              if (a == 0x01 && r == 0 && n == 21) {
+                static uint8_t last_recovery_byte = 0;
+                if (p[8] != 0) {
+                  if (p[8] != last_recovery_byte) {
+                    static uint32_t last_recovery_log = 0;
+                    if (!last_recovery_log || uint32_t(now-last_recovery_log)>=1000) {
+                      last_recovery_log = now;
+                      ESP_LOGW("haier_anomaly", "CN2 0100[8]=%02X (brut ; 55 = récupération dans les donneurs)", unsigned(p[8]));
+                    }
+                  }
+                  record_cn2_candidate(0x0100, p, n);
+                }
+                last_recovery_byte = p[8];
+                int32_t target = be16(p);
+                if (target >= 32768) target -= 65536;
+                id(rc51_target_ms) = now;
+                if (target==0 || id(v22_b0_target)==0 || ((target<0)!=(id(v22_b0_target)<0)))
+                  id(mech_b0_valid)=false;
+                id(v22_b0_target)=target;
+                if (id(mech_session)==1 && id(stats_start_seen) && id(cn6_kind)==1 &&
+                    uint32_t(now-id(cn6_last_long_ms))<=2500 && id(cn6_phase)==2 &&
+                    (id(cn6_program)==0x2F || id(cn6_program)==0x05) &&
+                    target==180 && be16(p+2)==1001) id(weigh_cmd_ms)=now;
+                if (id(mech_session)==1 && id(cn6_kind)==1 &&
+                    uint32_t(now-id(cn6_last_long_ms))<=2500 &&
+                    ((id(cn6_program)==0x2F && id(cn6_phase)==0x1A) ||
+                     (id(cn6_program)==0x0F && id(cn6_phase)==0x12) ||
+                     (id(cn6_program)==0x05 && id(cn6_phase)==0x17)) &&
+                    target>=400 && target<=1600 && target>id(peak_final_target))
+                  id(peak_final_target)=target;
+                if (be16(p+4) > 0 && id(cn6_seen_active) && !id(cn6_finished_latch))
+                  id(cn2_0100_word4_raw) = be16(p+4);
+                if (due(10)) {
+                  id(cn2_target).publish_state(target);
+
+                  const uint16_t ramp=be16(p+2);
+                  id(cn2_accel).publish_state(target!=0 && (ramp==10 || ramp==50) ? float(ramp) : NAN);
+
+                  raw(id(cn2_raw_0100), p, n);
+                }
+              }
+              if (a == 0x03 && r == 0 && n == 2) {
+                id(v19_dry_mask) = p[0];
+                id(v19_dry_ms) = now;
+                raw(id(cn2_raw_0300), p, n);
+              }
+              if (a == 0x05 && r == 0 && n == 5) {
+                ++id(cn2_wr_0500);
+                raw(id(cn2_raw_0500), p, n);
+                static uint8_t previous_0500[5] = {};
+                bool changed_0500 = false;
+                for (size_t j=0; j<5; ++j) {
+                  changed_0500 |= previous_0500[j] != p[j];
+                  previous_0500[j] = p[j];
+                }
+                if (p[0] || p[1] || p[2] || p[3] || p[4]) {
+                  if (changed_0500) {
+                    static uint32_t last_0500_log = 0;
+                    if (!last_0500_log || uint32_t(now-last_0500_log)>=1000) {
+                      last_0500_log = now;
+                      ESP_LOGW("haier_anomaly", "CN2 0500=%02X%02X%02X%02X%02X (brut, pas un défaut décodé)",
+                               unsigned(p[0]), unsigned(p[1]), unsigned(p[2]), unsigned(p[3]), unsigned(p[4]));
+                    }
+                  }
+                  record_cn2_candidate(0x0500, p, n);
+                }
+              }
+              if (a == 0x02 && r == 0 && n == 9) {
+                const bool tail_nonzero = p[4] || p[5] || p[6] || p[7] || p[8];
+                static uint8_t last_tail[5] = {};
+                bool tail_changed = false;
+                for (size_t j=0; j<5; ++j) {
+                  tail_changed |= last_tail[j] != p[j+4];
+                  last_tail[j] = p[j+4];
+                }
+                if (tail_nonzero) {
+                  if (tail_changed) {
+                    static uint32_t last_tail_log = 0;
+                    if (!last_tail_log || uint32_t(now-last_tail_log)>=1000) {
+                      last_tail_log = now;
+                      ESP_LOGW("haier_anomaly", "CN2 0200[4..8]=%02X%02X%02X%02X%02X (brut, pas un défaut décodé)",
+                               unsigned(p[4]), unsigned(p[5]), unsigned(p[6]), unsigned(p[7]), unsigned(p[8]));
+                    }
+                  }
+                  record_cn2_candidate(0x0200, p, n);
+                }
+                if (p[0] != 0x55 && id(cn2_lock_command_raw) != int(p[1])) {
+                  const uint8_t lock_request = p[1] & 0x03;
+                  const char *request_name = lock_request == 0 ? "Aucun changement" :
+                    lock_request == 1 ? "Déverrouillage demandé" :
+                    lock_request == 2 ? "Verrouillage demandé" : "Commande non identifiée";
+                  ESP_LOGD("haier_lock", "Commande CN2 0200[1]=%02X : %s", unsigned(p[1]), request_name);
+                }
+                id(cn2_lock_command_raw) = p[1];
+                if (id(hyd_active)) {
+                  if (id(hyd_valid)) hyd_close_interval(now);
+                  else id(hyd_partial) = true;
+                  id(hyd_mask) = p[0] == 0x55 ? 0 : (p[2] & 0x0F);
+                  id(hyd_ms) = now;
+                  id(hyd_valid) = p[0] != 0x55;
+                  if (p[0] == 0x55) {
+                    id(hyd_active) = false;
+                    id(hyd_partial) = true;
+                    id(hyd_end_ms) = now;
+                  }
+                }
+                id(energy_unknown_mask) = p[2] & 0xF2;
+                if (id(hyd_active) && ((p[2] & 0xF0) || ((p[2] & 2) && (p[2] & 5)))) id(stats_water_unknown) = true;
+                id(energy_cmd_known) = p[0] == 0 && id(energy_unknown_mask) == 0 &&
+                  (p[3] == 1 || p[3] == 3);
+                for (size_t j = 4; j < 9; ++j) if (p[j] != 0) id(energy_cmd_known) = false;
+                if (id(energy_active) && p[0] == 0 && !id(energy_cmd_known)) {
+                  id(energy_excluded) = true;
+                  id(energy_partial) = true;
+                }
+                id(cn2_fill_mask) = p[0]==0x55 ? 0 : p[2];
+                id(cn2_fill_ms) = now;
+                id(cn2_heat_command) = p[0]!=0x55 && (p[3] & 0x02) != 0;
+                id(cn2_heat_command_ms) = now;
+                if (due(11)) {
+                  id(cn2_outputs).publish_state(id(cn2_fill_mask));
+                  id(cn2_valve_01).publish_state((id(cn2_fill_mask) & 0x01) != 0);
+                  id(cn2_valve_04).publish_state((id(cn2_fill_mask) & 0x04) != 0);
+                  id(cn2_drain_candidate).publish_state((id(cn2_fill_mask) & 0x08) != 0);
+                  raw(id(cn2_raw_0200), p, n);
+                }
+                if (p[0] == 0x55) {
+                  id(cn2_poweroff_seen_ms) = now;
+                  id(machine_shutdown_pending) = true;
+                  id(cn2_shutdown_latched) = true;
+                  id(cn6_seen_active) = false;
+                  id(cn6_end_streak) = 0;
+                }
+              }
+            };
+            for (uint8_t b : bytes) {
+              if (used == sizeof(buf)) reject();
+              buf[used++] = b;
+              while (used > 0) {
+                const uint8_t a = buf[0];
+                if (a >= 0x81 && a <= 0x8F) {
+                  if (used >= 5 && (buf[1] & 0x80) && buf[2] > 0 && buf[2] <= 64 && crc_ok(buf, 5)) {
+                    if (a == 0x88 && buf[1] == 0x80) ++id(cn2_req_8880);
+                    pending_addr = a;
+                    pending_reg = buf[1];
+                    pending_len = buf[2];
+                    accepted();
+                    consume(5);
+                    continue;
+                  }
+                  if (pending_addr == a) {
+                    const size_t total = size_t(pending_len) + 3;
+                    if (used < total) break;
+                    if (crc_ok(buf, total)) {
+                      accepted();
+                      response(a, pending_reg, buf+1, pending_len);
+                      pending_addr = 0;
+                      consume(total);
+                      continue;
+                    }
+                    if (used < 5) break;
+                  } else if (used < 5) break;
+                  reject();
+                } else if (a >= 1 && a <= 0x0F) {
+                  pending_addr = 0;
+                  if (used < 3) break;
+                  if (crc_ok(buf, 3)) {
+                    accepted();
+                    consume(3);
+                    continue;
+                  }
+                  if (buf[1] >= 0x80 || buf[2] == 0 || buf[2] > 64) {
+                    reject();
+                    continue;
+                  }
+                  const size_t total = size_t(buf[2]) + 5;
+                  if (used < total) break;
+                  if (crc_ok(buf, total)) {
+                    accepted();
+                    write_frame(a, buf[1], buf+3, buf[2]);
+                    consume(total);
+                  } else reject();
+                } else reject();
+              }
+            }
+            if (capture_active()) emit_recent();
+
+  - id: haier_cn6
+    rx_pin:
+      number: PA18
+      inverted: false
+    baud_rate: 9600
+    data_bits: 8
+    parity: NONE
+    stop_bits: 1
+    rx_buffer_size: 1024
+    debug:
+      direction: RX
+      dummy_receiver: true
+      after:
+        timeout: 50ms
+        bytes: 64
+      sequence:
+        - lambda: |-
+            if (bytes.empty()) return;
+            const uint32_t now = millis();
+            id(cn6_rx_bytes) += bytes.size();
+            id(cn6_rx_last_ms) = now;
+            struct RecentBlock {
+              uint32_t end, ms;
+              uint8_t n, data[64];
+              bool logged;
+            };
+            static RecentBlock recent[8] = {};
+            static unsigned recent_next=0, recent_count=0;
+            auto capture_active = [&]() {
+              return id(v22_capture_enabled) ||
+                (id(v22_fault_trace_seen) && uint32_t(now-id(v22_fault_trace_ms))<8000);
+            };
+            auto emit_recent = [&]() {
+              for (unsigned k=0;k<recent_count;++k) {
+                auto &r=recent[(recent_next+8-recent_count+k)%8];
+                if (r.logged || uint32_t(now-r.ms)>2500) continue;
+                char hex[192]; const char *digits="0123456789ABCDEF";
+                size_t j=0;
+                for (size_t i=0;i<r.n;++i) {
+                  if (i) hex[j++]=' ';
+                  hex[j++]=digits[r.data[i]>>4]; hex[j++]=digits[r.data[i]&15];
+                }
+                hex[j]='\0';
+                ESP_LOGI("cn6_raw", "<<< %s | end=%lu ms=%lu",hex,(unsigned long)r.end,(unsigned long)r.ms);
+                id(v22_capture_cn6_ms)=now;
+                r.logged=true;
+              }
+            };
+            for (size_t base=0;base<bytes.size();base+=64) {
+              auto &r=recent[recent_next];
+              r.n=uint8_t(std::min(size_t(64),bytes.size()-base));
+              r.end=uint32_t(id(cn6_rx_bytes)-bytes.size()+base+r.n);
+              r.ms=now; r.logged=false;
+              for (size_t i=0;i<r.n;++i) r.data[i]=bytes[base+i];
+              recent_next=(recent_next+1)%8;
+              if (recent_count<8) ++recent_count;
+              if (capture_active()) emit_recent();
+            }
+
+            static uint8_t epp_body[83] = {}, epp_head = 0, epp_n = 0;
+            static bool epp_escape = false;
+            static uint32_t epp_previous_ms = 0, epp_last_log = 0;
+            static bool epp_logged = false;
+            if (uint32_t(now-epp_previous_ms)>250) {
+              epp_head=0; epp_n=0; epp_escape=false;
+            }
+            epp_previous_ms=now;
+            auto epp_report = [&](const uint8_t *p, size_t n) {
+              char hex[65]; const char *digits="0123456789ABCDEF";
+              size_t m=n-11;
+              for (size_t j=0;j<m;++j) {
+                hex[2*j]=digits[p[10+j]>>4]; hex[2*j+1]=digits[p[10+j]&15];
+              }
+              hex[2*m]='\0';
+              bool nonzero=false;
+              for (size_t j=0;j<m;++j) nonzero |= p[10+j]!=0;
+              if (nonzero) {
+                char body_hex[87];
+                for (size_t j=0;j<n;++j) {
+                  body_hex[2*j]=digits[p[j]>>4]; body_hex[2*j+1]=digits[p[j]&15];
+                }
+                body_hex[2*n]='\0';
+                static bool saved_this_boot=false;
+                static uint32_t last_save_ms=0;
+                if (id(v32_last_epp_fault)!=body_hex &&
+                    (!saved_this_boot || uint32_t(now-last_save_ms)>=60000)) {
+                  id(v32_last_epp_fault)=body_hex;
+                  saved_this_boot=true; last_save_ms=now;
+                }
+              }
+              if (!epp_logged || uint32_t(now-epp_last_log)>=1000) {
+                epp_logged=true; epp_last_log=now;
+                ESP_LOGW("haier_anomaly","CN6 E++ 0F5A type=%02X masque[%u]=%s (brut, dictionnaire EAH0 non établi)",
+                         unsigned(p[7]),unsigned(m),hex);
+              }
+              if (!id(v22_fault_trace_seen) || uint32_t(now-id(v22_fault_trace_ms))>=60000) {
+                id(v22_fault_trace_seen)=true; id(v22_fault_trace_ms)=now;
+                ESP_LOGI("haier_anomaly","Capture automatique CN2/CN6 : 8 s (E++ 0F5A)");
+              }
+            };
+            static bool epp_status_seen=false;
+            static uint8_t epp_last_status[8]={};
+            auto epp_report_status = [&](const uint8_t *p) {
+              const uint8_t *d=p+8;
+              const uint8_t key[8]={d[0],d[5],d[9],d[10],d[36],d[39],d[45],d[46]};
+              bool changed=!epp_status_seen;
+              for (size_t j=0;j<8;++j) if (key[j]!=epp_last_status[j]) changed=true;
+              if (!changed) return;
+              epp_status_seen=true;
+              for (size_t j=0;j<8;++j) epp_last_status[j]=key[j];
+              ESP_LOGI("haier_epp","CN6 E++ %02X01 type=06 DATA[5]=%02X DATA[9:10]=%02X %02X DATA[36]=%02X DATA[39]=%02X DATA[45]=%02X DATA[46]=%02X (brut, carte FW959 seulement)",
+                       unsigned(d[0]),unsigned(d[5]),unsigned(d[9]),unsigned(d[10]),
+                       unsigned(d[36]),unsigned(d[39]),unsigned(d[45]),unsigned(d[46]));
+              if (!id(v22_fault_trace_seen) || uint32_t(now-id(v22_fault_trace_ms))>=60000) {
+                id(v22_fault_trace_seen)=true; id(v22_fault_trace_ms)=now;
+                ESP_LOGI("haier_anomaly","Capture automatique CN2/CN6 : 8 s (rapport E++)");
+              }
+            };
+            for (const uint8_t byte : bytes) {
+              if (epp_head<2) {
+                epp_head = byte==0xFF ? epp_head+1 : 0;
+                continue;
+              }
+              uint8_t v=byte;
+              if (epp_escape) {
+                epp_escape=false;
+                if (byte!=0x55) {
+                  epp_n=0; epp_head=byte==0xFF?2:0; continue;
+                }
+                v=0xFF;
+              } else if (byte==0xFF) {
+                if (epp_n==0) continue;
+                epp_escape=true; continue;
+              }
+              bool prefix_ok=true;
+              if (epp_n==0) prefix_ok=(v>=11 && v<=42) || v==56 || v==82;
+              else if (epp_n<=6) prefix_ok=v==0;
+              else if (epp_n==7) prefix_ok=epp_body[0]<=42 ? (v==4 || v==0x74) : v==6;
+              else if (epp_n==8) prefix_ok=epp_body[0]<=42 ? v==0x0F : (epp_body[0]==56 ? v==0x6D : v==0x7D);
+              else if (epp_n==9) prefix_ok=epp_body[0]<=42 ? v==0x5A : v==1;
+              if (!prefix_ok) {
+                epp_n=0; epp_head=0; continue;
+              }
+              epp_body[epp_n++]=v;
+              if (epp_n==size_t(epp_body[0])+1) {
+                uint8_t sum=0;
+                for (size_t j=0;j+1<epp_n;++j) {
+                  sum+=epp_body[j];
+                  if (epp_body[j]==0xFF) sum+=0x55;
+                }
+                if (sum==epp_body[epp_n-1]) {
+                  if (epp_body[0]<=42) epp_report(epp_body,epp_n);
+                  else epp_report_status(epp_body);
+                }
+                epp_head=0; epp_n=0; epp_escape=false;
+              }
+            }
+
+            if (id(machine_state) == 3 || id(machine_state) == 5) {
+              id(machine_state) = 0;
+              id(machine_shutdown_pending) = false;
+              id(cn2_speed).publish_state(NAN);
+              id(cn2_target).publish_state(NAN);
+              id(cn2_rotating).invalidate_state();
+              id(cn2_lock_candidate).invalidate_state();
+              id(cn2_drain_candidate).invalidate_state();
+              id(cn2_valve_01).invalidate_state();
+              id(cn2_valve_04).invalidate_state();
+              id(cn2_heat_command_ms) = 0;
+              id(cn2_heat_feedback_ms) = 0;
+              id(cn2_count_1).publish_state(NAN);
+              id(cn2_count_3).publish_state(NAN);
+              id(cn2_count_4).publish_state(NAN);
+              id(cn2_speed_ms) = 0;
+              id(rc51_target_ms) = 0;
+              id(cn2_water_adc_ms) = 0;
+              id(rc5_motor_status_ms) = 0;
+              id(weigh_cmd_ms) = 0;
+              id(cn2_adc_refresh_ms) = 0;
+              id(rc3_ntc_in) = id(rc3_ntc_out) = -1;
+              id(v19_dry_ms) = id(v19_dry_low_ms) = id(v19_dry_high_ms) = 0;
+              id(cn2_fill_ms) = 0;
+              id(cn2_lock_seen) = false;
+              id(cn2_timing_valid) = false;
+            }
+            static uint8_t buf[80];
+            static size_t used = 0;
+            static uint32_t previous_ms = 0;
+            static uint8_t rejected_run[64];
+            static size_t rejected_n=0;
+            static bool unknown_saved=false;
+            static uint32_t unknown_ms=0;
+            auto is_unexpected = [](const uint8_t *p, size_t n) {
+              if (n<8) return false;
+              bool all_ff=true;
+              for (size_t j=0;j<n;++j) if (p[j]!=0xFF) all_ff=false;
+              if (all_ff) return false;
+              if (n<=19 && p[0]==0x55 && p[1]==0xAA && p[2]==0x3C) return false;
+              return true;
+            };
+            auto flush_rejected = [&]() {
+              if (is_unexpected(rejected_run,rejected_n) &&
+                  (!unknown_saved || uint32_t(now-unknown_ms)>=60000)) {
+                char hex[129];
+                const char *digits="0123456789ABCDEF";
+                for (size_t j=0;j<rejected_n;++j) {
+                  hex[2*j]=digits[rejected_run[j]>>4]; hex[2*j+1]=digits[rejected_run[j]&15];
+                }
+                hex[2*rejected_n]='\0';
+                std::string snapshot=hex;
+                if (id(v24_unparsed_cn6)!=snapshot) {
+                  id(v24_unparsed_cn6)=snapshot;
+                  ESP_LOGW("haier_anomaly","Séquence CN6 hors format : %s (non décodée)",hex);
+                }
+                unknown_saved=true; unknown_ms=now;
+                if (!id(v22_fault_trace_seen) || uint32_t(now-id(v22_fault_trace_ms))>=60000) {
+                  id(v22_fault_trace_seen)=true;
+                  id(v22_fault_trace_ms)=now;
+                  ESP_LOGI("haier_anomaly","Capture automatique CN2/CN6 : 8 s (format inhabituel)");
+                }
+              }
+              rejected_n=0;
+            };
+            auto record_rejected = [&](const uint8_t *p,size_t n) {
+              for (size_t j=0;j<n;++j) {
+                rejected_run[rejected_n++]=p[j];
+                if (rejected_n==sizeof(rejected_run)) flush_rejected();
+              }
+            };
+            if (uint32_t(now - previous_ms) > 250) {
+              if (used) {
+                record_rejected(buf,used);
+                id(cn6_rejected) += used;
+                used = 0;
+              }
+              flush_rejected();
+            }
+            previous_ms = now;
+            auto consume = [&](size_t n) {
+              for (size_t j = n; j < used; ++j) buf[j-n] = buf[j];
+              used -= n;
+            };
+            auto reject = [&](size_t n) {
+              record_rejected(buf,n);
+              id(cn6_rejected) += n;
+              consume(n);
+            };
+            auto be16 = [](const uint8_t *p) -> uint16_t {
+              return (uint16_t(p[0]) << 8) | p[1];
+            };
+            auto log_frame = [&](size_t n) {
+              char hex[181];
+              const char *digits = "0123456789ABCDEF";
+              size_t j = 0;
+              for (size_t i = 0; i < n; ++i) {
+                if (i) hex[j++] = ' ';
+                hex[j++] = digits[buf[i] >> 4];
+                hex[j++] = digits[buf[i] & 15];
+              }
+              hex[j] = '\0';
+              if (id(cn6_raw_frame).state != hex) id(cn6_raw_frame).publish_state(hex);
+            };
+            auto decode = [&](size_t n) {
+              id(cn6_last_frame_ms) = now;
+              if (n == 13) {
+                id(stats_start_seen) = false;
+                if (id(mech_session)==1) id(v20_phase_partial)=true;
+                id(v22_option_dry)=id(v22_option_stain)=id(v22_option_rinse)=id(v22_option_refresh)=0;
+                ++id(cn6_short);
+                id(v110_delay_ms)=0; id(v110_delay_seen)=false; id(v110_delay_finished)=false;
+                id(cn6_kind) = 2;
+                id(cn6_end_streak) = 0;
+                id(cn6_seen_active) = false;
+                id(cn2_0100_word4_raw) = 0;
+              } else {
+                ++id(cn6_complete);
+                const bool fresh_previous = id(cn6_kind) == 1 &&
+                  uint32_t(now - id(cn6_last_long_ms)) <= 3000;
+                const bool same_program = id(cn6_program) == buf[3];
+                const int phase = buf[7];
+                if (id(mech_session)==1) {
+                  if (buf[3]!=0x05) {
+                    if (id(v22_mix_delay_state)!=0) id(v22_mix_delay_state)=3;
+                  } else if (phase==1) {
+                    if (id(v22_mix_delay_state)==2 || id(v22_mix_delay_state)==3) id(v22_mix_delay_state)=3;
+                    else id(v22_mix_delay_state)=1;
+                    id(v22_mix_active_start_ms)=0;
+                  } else if (id(v22_mix_delay_state)==1) {
+                    if (phase==2 && fresh_previous && same_program && id(cn6_phase)==1 &&
+                        id(cn2_lock_seen) && id(cn2_prev_lock) && uint32_t(now-id(cn2_lock_sample_ms))<=3000) {
+                      id(v22_mix_delay_state)=2; id(v22_mix_active_start_ms)=now;
+                    } else { id(v22_mix_delay_state)=3; }
+                  }
+                }
+                const uint32_t active_start=(buf[3]==0x05 && id(v22_mix_delay_state)==2)?id(v22_mix_active_start_ms):id(mech_start_ms);
+                const bool active_start_known=buf[3]!=0x05 || id(v22_mix_delay_state)==0 || id(v22_mix_delay_state)==2;
+                if (buf[3]==0x05 && phase==1) {
+                  if (!fresh_previous || !same_program || id(cn6_phase)!=1 || id(v110_delay_finished)) {
+                    id(v110_delay_ms)=0;
+                  } else {
+                    const uint32_t dt=uint32_t(now-id(cn6_last_long_ms));
+                    if (dt<=2500) id(v110_delay_ms)+=dt;
+                    else id(v110_delay_ms)=0;
+                  }
+                  id(v110_delay_seen)=true; id(v110_delay_finished)=false;
+                } else if (buf[3]==0x05 && phase==2 && fresh_previous && same_program &&
+                           id(cn6_phase)==1 && id(v110_delay_seen)) {
+                  id(v110_delay_finished)=true;
+                  ESP_LOGI("haier_delay", "Attente Mixte observée (borne basse) : %lu s", (unsigned long)(id(v110_delay_ms)/1000));
+                } else if (!same_program || !fresh_previous || !id(v110_delay_finished)) {
+                  id(v110_delay_ms)=0; id(v110_delay_seen)=false; id(v110_delay_finished)=false;
+                }
+                const bool active_phase = ((buf[3]==0x1C || buf[3]==0x3E) && phase==1) || (buf[3] == 0x2F && phase >= 0x02 && phase <= 0x1F) || (buf[3] == 0x1D && phase == 0) || (buf[3] == 0x05 && phase >= 0x02 && phase <= 0x18) || phase == 2 || phase == 3 || phase == 4 ||
+                  phase == 5 || phase == 6 || phase == 7 || phase == 13 ||
+                  phase == 15 || phase == 16 || phase == 17 || phase == 18;
+                if (active_phase) {
+                  if (!id(cn6_seen_active) || !same_program || id(cn6_finished_latch) ||
+                      id(cn2_shutdown_latched)) {
+                    id(cn2_0100_word4_raw) = 0;
+                  }
+                  id(cn6_seen_active) = true;
+                  id(cn6_finished_latch) = false;
+                  id(cn2_shutdown_latched) = false;
+                } else if (!same_program && id(cn6_seen_active)) {
+                  id(cn6_seen_active) = false;
+                }
+                if (buf[3]==0x05 && phase==1 && id(cn6_finished_latch)) {
+                  id(cn6_finished_latch)=false;
+                  id(cn6_seen_active)=false;
+                }
+                const bool mix_end_frame=buf[3]==0x05 && phase==0x20 &&
+                  buf[18]==0x32 && buf[6]==0 && be16(buf+46)==0 &&
+                  buf[17]==0 && buf[21]==0 && buf[22]==0 && buf[24]==0 && buf[25]==0;
+                const bool cotton_end_frame=buf[3]==0x2F && phase==0x23 &&
+                  buf[18]==0x32 && buf[6]==0 && be16(buf+46)==0 &&
+                  buf[17]==0 && buf[21]==0 && buf[22]==0 && buf[24]==0 && buf[25]==0;
+                if ((buf[3] == 0x0F && phase == 0x1A) || mix_end_frame || cotton_end_frame) {
+                  id(cn6_end_streak) = fresh_previous && same_program &&
+                    id(cn6_phase) == phase ? std::min(2, id(cn6_end_streak) + 1) : 1;
+                } else id(cn6_end_streak) = 0;
+                if (id(mech_session) == 1) {
+                  if (id(stats_program) < 0) id(stats_program) = buf[3];
+                  else if (id(stats_program) != buf[3]) id(stats_start_seen) = false;
+                  if (buf[9] <= 100 && buf[9] > id(stats_temp_max)) id(stats_temp_max) = buf[9];
+                  if (id(stats_start_seen) && active_start_known && id(stats_initial_rinses)<0 && phase == 2 && uint32_t(now-active_start) <= 15000 && buf[6] <= 10)
+                    id(stats_initial_rinses) = buf[6];
+                  if (buf[3] == 0x05 && id(stats_start_seen)) {
+                    if (phase == 2 && active_start_known && uint32_t(now-active_start) <= 15000 && be16(buf+26) > 0 && id(stats_mix_before) < 0)
+                      id(stats_mix_before) = be16(buf+26);
+                    if (phase == 3 && fresh_previous && same_program && id(cn6_phase) == 2 &&
+                        id(stats_mix_before) >= 0 && be16(buf+26) > 0 && id(stats_mix_initial) < 0) {
+                      id(stats_mix_initial) = be16(buf+26);
+                      id(stats_mix_baseline_ms) = now;
+                    }
+                  }
+                }
+                const bool start_phase = (phase==2 && (buf[3]==0x01 || buf[3]==0x03 || buf[3]==0x05 || buf[3]==0x0A ||
+                  buf[3]==0x0F || buf[3]==0x13 || buf[3]==0x14 || buf[3]==0x27 || buf[3]==0x2F ||
+                  buf[3]==0x30 || buf[3]==0x43 || buf[3]==0xA4)) ||
+                  (phase==0 && buf[3]==0x1D) || (phase==1 && (buf[3]==0x1C || buf[3]==0x3E));
+                if (start_phase && id(mech_session) == 1 && id(stats_start_seen) && active_start_known &&
+                    uint32_t(now-active_start) <= 15000 && id(v19_initial_program)<0 && be16(buf+26)>0) {
+                  id(v19_initial_program) = buf[3];
+                  id(v19_initial_duration) = be16(buf+26);
+                  id(v19_initial_temp) = buf[5];
+                  id(v19_initial_wash) = buf[45];
+                  if (buf[3]==0x2F && buf[6]>=2 && buf[6]<=5) id(v19_rinse_extra) = buf[6]-2;
+                }
+                if (id(mech_session)==1 && id(stats_start_seen) && fresh_previous && same_program &&
+                    id(v19_initial_program)==buf[3] && id(v20_after_weigh)<0 && id(cn6_phase)==2 &&
+                    ((buf[3]==0x05 && phase==3) || (buf[3]==0x2F && phase==7)) && be16(buf+26)>0) {
+                  id(v20_after_weigh)=be16(buf+26); id(v20_after_wash)=buf[45];
+                }
+                if (id(mech_session)==1 && id(cn2_lock_seen) && id(cn2_prev_lock) &&
+                    uint32_t(now-id(cn2_lock_sample_ms))<=3000) {
+                  const uint32_t dt=uint32_t(now-id(cn6_last_long_ms));
+                  if (fresh_previous && same_program && dt<=2500 &&
+                      dt<=uint32_t(now-id(mech_start_ms))) {
+                    if (!(buf[3]==0x05 && id(cn6_phase)==1)) id(v20_phase_covered_ms)+=dt;
+                    if (buf[3]==0x2F) {
+                      if (id(cn6_phase)==0x1D) id(v20_preheat_ms)+=dt;
+                      if (id(cn6_phase)==0x1E) id(v20_drying_ms)+=dt;
+                      if (id(cn6_phase)==0x1F) id(v20_cool_ms)+=dt;
+                    }
+                  } else if (uint32_t(now-id(mech_start_ms))>3000) id(v20_phase_partial)=true;
+                }
+                const int rem = be16(buf+26);
+                auto classify_options = [](const uint8_t *f, int out[4]) {
+                  for (int i=0;i<4;i++) out[i]=0;
+                  if (f[34] || f[35] || f[36] || f[37] || f[38] || f[39]) return;
+                  const int remaining=(int(f[26])<<8)|f[27];
+                  const int extra=remaining-int(f[45])-41-15*(int(f[6])-2);
+                  if (f[3]==0x2F && f[7]==2 && f[6]>=2 && f[6]<=5) out[2]=int(f[6])-1;
+                  static const int rinse_ref[][4] = {
+                    {0x03,3,5,0x0C},
+                    {0x05,2,5,0x14},
+                    {0x0A,1,3,0x0C},
+                    {0x0F,1,3,0x04},
+                    {0x13,2,3,0x0C},
+                    {0x14,3,5,0x1C},
+                    {0x27,2,5,0x0C},
+                    {0x30,2,5,0x14},
+                    {0x43,2,5,0x14},
+                  };
+                  for (const auto &r : rinse_ref) {
+                    if (f[3]==r[0] && f[7]>=2 && f[7]<=4 && (r[3] & (1<<f[7])) &&
+                        f[6]>=r[1] && f[6]<=r[2] && f[6]-r[1]<=3) out[2]=int(f[6])-r[1]+1;
+                  }
+                  if (f[3]==0x2F && f[7]==2 && f[4]==60 && f[5]==40 && f[45]==40 &&
+                      f[6]>=3 && f[6]<=5 && f[8]==0 && extra==0) out[0]=1;
+                  static const int signatures[][9] = {
+                    {47,2,60,40,2,40,81,0,1},
+                    {47,2,60,40,2,40,255,0,2},
+                    {47,2,60,40,2,40,235,0,3},
+                    {47,2,60,40,2,40,275,0,4},
+                    {47,2,60,40,2,40,115,0,5},
+                    {47,2,60,50,2,40,81,1,1},
+                    {47,2,60,50,2,70,111,1,2},
+                    {47,2,60,35,2,65,106,1,3},
+                    {47,2,60,40,2,55,96,1,4},
+                    {47,2,60,20,2,45,86,1,5},
+                    {47,2,60,60,2,50,91,1,6},
+                    {47,3,43,50,2,40,81,1,1},
+                    {47,3,23,50,2,70,111,1,2},
+                    {47,3,50,35,2,65,106,1,3},
+                    {47,3,45,40,2,55,96,1,4},
+                    {47,3,55,20,2,45,86,1,5},
+                    {47,4,42,60,2,50,91,1,6},
+                    {62,1,0,0,0,17,33,3,1},
+                    {62,1,0,0,0,17,38,3,2},
+                    {62,1,0,0,0,17,43,3,3},
+                    {62,1,0,0,0,17,48,3,4},
+                    {62,1,0,0,0,17,53,3,5},
+                    {62,1,0,0,0,17,58,3,6},
+                  };
+                  for (const auto &r : signatures) {
+                    if (f[3]==r[0] && f[7]==r[1] && f[4]==r[2] && f[5]==r[3] && f[6]==r[4] &&
+                        f[45]==r[5] && ((r[7]==1 && extra==0) ||
+                        ((r[7]==0 || r[7]==3) && remaining==r[6])) &&
+                        (r[7]!=0 || f[8]==0)) out[r[7]]=r[8];
+                  }
+                  if (f[3]==0x2F) {
+                    if (out[1]>=1 && out[1]<=6) out[0]=1;
+                    else if (out[0]>=1 && out[0]<=5) out[1]=7;
+                  }
+                  if (f[3]==0x01 && f[7]==3 && f[4]==40 && f[5]==30 && f[6]==2 &&
+                      f[45]==30 && remaining==247) out[0]=7;
+                  if (f[3]==0x1D && f[7]==0 && f[4]==0 && f[5]==0 && f[6]==0 &&
+                      f[45]==0 && remaining==170) out[0]=6;
+                  if (f[3]==0x05 && f[5]==30 && f[6]==2 &&
+                      ((f[7]==2 && f[4]==60 && f[8]==0 && f[45]==35 && remaining==73) ||
+                       (f[7]==3 && f[4]==40 && f[45]==30 && remaining==68))) out[0]=1;
+                  static const int standard[][7] = {
+                    {0x05,2,60,0,2,25,62},{0x05,4,40,0,2,25,62},
+                    {0x05,2,60,20,2,25,62},{0x05,4,40,20,2,25,62},
+                    {0x05,2,60,60,2,60,97},{0x05,4,40,60,2,60,97},
+                    {0x30,2,60,40,2,95,133},{0x30,4,40,40,2,95,133},
+                    {0x14,2,60,40,3,40,95},{0x14,3,40,40,3,40,95},{0x14,4,40,40,3,40,95},
+                    {0x27,2,60,40,2,40,67},{0x27,3,40,40,2,40,67},
+                    {0x43,2,60,20,2,20,55},{0x43,4,40,20,2,20,55},
+                    {0x43,2,60,20,2,20,59},{0x43,4,40,20,2,20,59},
+                    {0x43,2,60,20,2,20,60},{0x43,4,40,20,2,20,60},
+                    {0x1C,1,60,0,0,0,7},
+                    {0x0F,2,70,30,1,18,27},
+                  };
+                  for (const auto &r : standard) {
+                    if (f[3]==r[0] && f[7]==r[1] && f[4]==r[2] && f[5]==r[3] &&
+                        f[6]==r[4] && f[45]==r[5] && remaining==r[6]) out[0]=1;
+                  }
+                  if ((f[3]==0x05 || f[3]==0x30) && out[0]==1) out[1]=7;
+                  const bool mix=f[3]==0x05, synth=f[3]==0x30;
+                  if ((mix || synth) && f[7]==2 && f[4]==60 && f[6]==2 && f[8]==0) {
+                    const int budget=remaining-int(f[45]);
+                    static const int stain_profiles[][3]={{50,40,1},{50,70,2},{35,65,3},
+                                                           {40,55,4},{20,45,5},{60,50,6}};
+                    if (out[1]==0 && budget==(mix?37:38)) {
+                      for (const auto &p : stain_profiles)
+                        if (f[5]==p[0] && f[45]==p[1]) out[1]=10+p[2];
+                    }
+                    int standard_budget=-1;
+                    if (mix) {
+                      if ((f[5]==0 || f[5]==20) && f[45]==25) standard_budget=37;
+                      if (f[5]==60 && f[45]==60) standard_budget=37;
+                      if (f[5]==30 && f[45]==35) standard_budget=38;
+                    } else if (f[5]==40 && f[45]==95) standard_budget=38;
+                    if (!out[0] && !out[1] && standard_budget>=0) {
+                      const int supplement=budget-standard_budget;
+                      const int h1=mix?150:70, h2=mix?170:80, h3=mix?190:100;
+                      for (int fixed=30;fixed<=210;fixed+=30)
+                        if (supplement==fixed || supplement==fixed+4) out[0]=20+fixed/30;
+                      if (supplement==h1 || supplement==h1+4) out[0]=mix?14:11;
+                      if (supplement==h2 || supplement==h2+4) out[0]=12;
+                      if (supplement==h3 || supplement==h3+4) out[0]=13;
+                    }
+                  }
+
+                  static const int dry_ref[][7]={
+                    {0x14,2,60,40,3,40,95},{0x14,3,40,40,3,40,95},{0x14,4,40,40,3,40,95},
+                    {0x43,2,60,20,2,20,55},{0x43,4,40,20,2,20,55},
+                    {0x43,2,60,20,2,20,59},{0x43,4,40,20,2,20,59},
+                    {0x43,2,60,20,2,20,60},{0x43,4,40,20,2,20,60},
+                    {0x0F,2,70,30,1,18,27},{0x1C,1,60,0,0,0,7},
+                    {0x05,2,60,0,2,25,62},{0x05,4,40,0,2,25,62},
+                    {0x05,2,60,20,2,25,62},{0x05,4,40,20,2,25,62},
+                    {0x05,2,60,60,2,60,97},{0x05,4,40,60,2,60,97},
+                    {0x05,2,60,30,2,35,73},{0x05,3,40,30,2,30,68},
+                    {0x30,2,60,40,2,95,133},{0x30,4,40,40,2,95,133}
+                  };
+                  if (!out[0] && !out[1]) {
+                    int candidate=0; bool conflict=false;
+                    for (const auto &r:dry_ref) {
+                      if (f[3]!=r[0]||f[7]!=r[1]||f[4]!=r[2]||f[5]!=r[3]||
+                          f[6]!=r[4]||f[45]!=r[5]) continue;
+                      const int d=remaining-r[6];
+                      int code=0;
+                      for (int fixed=30;fixed<=210;fixed+=30)
+                        if (d==fixed || d==fixed+4) code=20+fixed/30;
+                      const bool synthetic=f[3]==0x30;
+                      const int h1=synthetic?70:150,h2=synthetic?80:170,h3=synthetic?100:190;
+                      if (d==h1 || d==h1+4) code=synthetic?11:14;
+                      if (d==h2 || d==h2+4) code=12;
+                      if (d==h3 || d==h3+4) code=13;
+                      if (code && candidate && candidate!=code) conflict=true;
+                      if (code) candidate=code;
+                    }
+                    if (!conflict) out[0]=candidate;
+                  }
+                };
+                static int opt_pending[4]={0,0,0,0}, opt_streak[4]={0,0,0,0};
+                static int opt_temp=-1, opt_rinse=-1, opt_phase=-1, opt_rem=-1, opt_target=-1, opt_wash=-1;
+                static bool opt_locked=false;
+                static uint32_t opt_session=0;
+                int observed[4]; classify_options(buf,observed);
+                int *published[4]={&id(v22_option_dry),&id(v22_option_stain),&id(v22_option_rinse),&id(v22_option_refresh)};
+                const uint32_t session=id(mech_start_ms);
+                const bool lock_fresh=id(cn2_lock_seen) && uint32_t(now-id(cn2_lock_sample_ms))<=3000;
+                const bool locked=lock_fresh && id(cn2_prev_lock) && id(mech_session)==1;
+                const bool computed_initial=lock_fresh && ((!id(cn2_prev_lock)) ||
+                    (locked && id(stats_start_seen) && active_start_known && uint32_t(now-active_start)<=15000));
+                if (!computed_initial) {
+                  if (observed[0]>=11) observed[0]=0;
+                  if (observed[1]>=11) observed[1]=0;
+                }
+
+                const bool handoff=!opt_locked && locked && fresh_previous && same_program &&
+                    (opt_phase>=1 || (opt_phase==0 && buf[3]==0x1D)) && opt_phase<=4 && phase>=opt_phase && phase<0x22;
+                const bool selection=phase<=4 && opt_phase<=4 && !locked;
+                const bool continuing=locked && opt_locked && session==opt_session && phase>4 && opt_phase>4;
+                const bool reset_options=!fresh_previous || !same_program || phase>=0x22 || opt_phase>=0x22 ||
+                    (!continuing && (phase<opt_phase || opt_temp!=buf[5] || (opt_rinse>=0 && buf[6]>opt_rinse))) ||
+                    (selection && (opt_target!=buf[4] || opt_wash!=buf[45] || (phase==opt_phase && rem>opt_rem))) ||
+                    (session!=opt_session && !handoff) || (opt_locked && lock_fresh && !id(cn2_prev_lock));
+                for (int i=0;i<4;i++) {
+                  if (reset_options) { *published[i]=0; opt_pending[i]=0; opt_streak[i]=0; }
+                  if (locked && *published[i]!=0 &&
+                      !(i==1 && *published[i]==7 && ((observed[i]>=1 && observed[i]<=6) ||
+                        (observed[i]>=11 && observed[i]<=16)))) continue;
+                  if (locked && !id(stats_start_seen)) { opt_pending[i]=0; opt_streak[i]=0; continue; }
+                  if (observed[i]) {
+                    if (opt_pending[i]!=observed[i]) { opt_pending[i]=observed[i]; opt_streak[i]=1; *published[i]=0; }
+                    else if (opt_streak[i]<3) ++opt_streak[i];
+                    if (opt_streak[i]>=3 && *published[i]!=observed[i]) {
+                    *published[i]=observed[i];
+                    if (id(v22_capture_enabled)) ESP_LOGI("haier_options", "Signature groupe=%d code=%d programme=%02X phase=%02X",i,observed[i],unsigned(buf[3]),unsigned(phase));
+                  }
+                  } else {
+                    opt_pending[i]=0; opt_streak[i]=0;
+                    if (!locked && (i==0 || i==2) && phase<=2) *published[i]=0;
+                    if (!locked && i==0 && *published[i]>=11) *published[i]=0;
+                    if (!locked && i==1 && phase<=4) *published[i]=0;
+                    if (i==3) *published[i]=0;
+                  }
+                }
+                opt_temp=buf[5]; opt_rinse=buf[6]; opt_phase=phase; opt_rem=rem; opt_session=session;
+                opt_target=buf[4]; opt_wash=buf[45]; opt_locked=locked;
+                if (!fresh_previous || id(v19_cadence_prog)!=buf[3] || id(v19_cadence_phase)!=phase) {
+                  id(v19_cadence_n)=0; id(v22_cadence_edge_seen)=false; id(v19_cadence_rem)=rem; id(v19_cadence_ms)=now;
+                } else if (rem != id(v19_cadence_rem)) {
+                  const float elapsed = uint32_t(now-id(v19_cadence_ms))/1000.0f;
+                  if (id(v22_cadence_edge_seen) && rem == id(v19_cadence_rem)-1 && elapsed>=30 && elapsed<=100) {
+                    if (id(v19_cadence_n)>0 && fabsf(elapsed-id(v19_cadence_last))<=4) ++id(v19_cadence_n);
+                    else id(v19_cadence_n)=1;
+                    id(v19_cadence)=elapsed; id(v19_cadence_last)=elapsed;
+                  } else id(v19_cadence_n)=0;
+                  id(v22_cadence_edge_seen)=true;
+                  id(v19_cadence_rem)=rem; id(v19_cadence_ms)=now;
+                }
+                id(v19_cadence_prog)=buf[3]; id(v19_cadence_phase)=phase;
+                if (id(v22_capture_enabled)) {
+                  static bool option_seen=false;
+                  static uint8_t prev_prog=0, prev_target=0, prev_temp=0, prev_rinse=0;
+                  static uint16_t prev_remaining=0;
+                  const bool selection=id(cn2_lock_seen) && !id(cn2_prev_lock) &&
+                    uint32_t(now-id(cn2_lock_sample_ms))<=3000;
+                  if (selection && (!option_seen || prev_prog!=buf[3] || prev_target!=buf[4] ||
+                      prev_temp!=buf[5] || prev_rinse!=buf[6] || prev_remaining!=rem)) {
+                    ESP_LOGI("haier_options", "Selection prog=%02X phase=%02X cible=%02X temp=%u rincages=%u duree=%u",
+                      unsigned(buf[3]),unsigned(phase),unsigned(buf[4]),unsigned(buf[5]),unsigned(buf[6]),unsigned(rem));
+                    option_seen=true; prev_prog=buf[3]; prev_target=buf[4]; prev_temp=buf[5];
+                    prev_rinse=buf[6]; prev_remaining=rem;
+                  } else if (!selection) option_seen=false;
+                  if (buf[13]!=id(v19_end_dry) && (phase>=0x1D && phase<=0x1F))
+                    ESP_LOGI("haier_dry", "Prog=%02X phase=%02X CN6[13]=%u restant=%u ref=%u",
+                      unsigned(buf[3]),unsigned(phase),unsigned(buf[13]),unsigned(rem),unsigned(buf[14]));
+                }
+                id(v19_end_dry)=buf[13]; id(v19_ref)=buf[14];
+                id(v110_cn6_cond)=buf[17]; id(v110_cn6_motor_word)=be16(buf+40);
+                id(v191_motor_cn6)=be16(buf+28); id(v19_weighted)=be16(buf+34);
+                id(v21_dry_voltage_word)=be16(buf+30);
+                const uint16_t therm_a=be16(buf+36), therm_b=be16(buf+38);
+                if (id(v22_capture_enabled) &&
+                    (therm_a!=id(v19_thermal_a) || therm_b!=id(v19_thermal_b)) &&
+                    (therm_a || therm_b)) {
+                  ESP_LOGI("haier_dry", "Prog=%02X phase=%02X C/K reçus=%u/%u compteur=%u",
+                    unsigned(buf[3]),unsigned(phase),unsigned(therm_a),unsigned(therm_b),unsigned(id(v19_weighted)));
+                }
+                id(v19_thermal_a)=therm_a; id(v19_thermal_b)=therm_b;
+                static const uint8_t zero_offsets[]={12,20,23,40,44,48,52,53,54,55,56,57,58,59};
+                static uint8_t last_zero_values[sizeof(zero_offsets)]={0};
+                bool candidate_changed=false, candidate_nonzero=false;
+                for (size_t j=0;j<sizeof(zero_offsets);++j) {
+                  const uint8_t value=buf[zero_offsets[j]];
+                  candidate_changed |= value!=last_zero_values[j];
+                  candidate_nonzero |= value!=0;
+                  last_zero_values[j]=value;
+                }
+                if (candidate_changed && candidate_nonzero) {
+                  static uint32_t last_candidate_log=0;
+                  if (!last_candidate_log || uint32_t(now-last_candidate_log)>=1000) {
+                    last_candidate_log=now;
+                    for (size_t j=0;j<sizeof(zero_offsets);++j) {
+                      if (last_zero_values[j]) ESP_LOGW("haier_anomaly", "CN6 candidat offset %u = 0x%02X (non decode)", unsigned(zero_offsets[j]), unsigned(last_zero_values[j]));
+                    }
+                  }
+                }
+                bool anomaly = candidate_nonzero || (buf[41]!=0 && buf[41]!=0x20) || buf[19]!=1;
+                if (anomaly) {
+                  static uint32_t last_save=0;
+                  if (!last_save || uint32_t(now-last_save)>=60000) {
+                    char msg[121];
+                    for (size_t j=0;j<60;++j) snprintf(msg+2*j,3,"%02X",buf[j]);
+                    if (id(v19_anomaly_cn6)!=msg) {
+                      id(v19_anomaly_cn6)=msg; ++id(v19_anomaly_count); last_save=now;
+                      ESP_LOGW("haier_anomaly","Signature CN6 candidate: %s",msg);
+                      if (!id(v22_fault_trace_seen) || uint32_t(now-id(v22_fault_trace_ms))>=60000) {
+                        id(v22_fault_trace_seen)=true;
+                        id(v22_fault_trace_ms)=now;
+                        ESP_LOGI("haier_anomaly", "Capture automatique CN2/CN6 : 8 s");
+                      }
+                    }
+                  }
+                }
+                id(cn6_kind) = 1;
+                id(cn6_last_long_ms) = now;
+                id(cn6_rinse_candidate) = buf[6];
+                id(cn6_thermal_b_raw) = buf[10];
+                id(cn6_thermal_15_raw) = buf[15];
+                id(cn6_thermal_16_raw) = buf[16];
+                id(cn6_unlock_raw) = buf[18];
+                id(cn6_program) = buf[3];
+                id(cn6_phase) = phase;
+                id(cn6_remaining) = be16(buf+26);
+                id(cn6_set_temp) = buf[5];
+                id(cn6_water_temp) = buf[9];
+                id(cn6_water_level) = buf[8];
+                id(cn6_water_target) = buf[4];
+                id(cn6_wash_duration_raw) = buf[45];
+                bool tail_nonzero = false;
+                for (size_t i = 52; i < 60; ++i) tail_nonzero |= buf[i] != 0;
+                if (tail_nonzero) {
+                  ++id(cn6_checksum_tail_nonzero);
+                  ESP_LOGD("haier_cn6", "Suffixe CN6[52..59] non nul - conserver pour analyse");
+                }
+                const uint16_t speed6 = be16(buf+46);
+                id(cn6_speed_final_raw) = speed6;
+                if (speed6 <= 2000 && (!id(cn2_speed_ms) || uint32_t(now-id(cn2_speed_ms))>5000)) {
+                  id(cn2_speed).publish_state(speed6);
+                  id(cn2_rotating).publish_state(speed6 != 0);
+                }
+                int32_t target6 = be16(buf+42);
+                if (target6 >= 32768) target6 -= 65536;
+                if (target6 >= -2000 && target6 <= 2000 &&
+                    (!id(rc51_target_ms) || uint32_t(now-id(rc51_target_ms))>5000))
+                  id(cn2_target).publish_state(target6);
+                id(cn6_balance_threshold) = buf[49];
+                if (id(mech_session) == 1 && speed6 <= 2000 && speed6 > id(mech_peak))
+                  id(mech_peak) = speed6;
+                id(cn6_oob_last) = be16(buf+32);
+                id(cn6_oob_live) = be16(buf+50);
+                id(cn6_heat) = buf[25];
+                id(cn6_pump) = buf[24];
+                id(cn6_valve) = buf[21];
+              }
+              log_frame(n);
+            };
+            for (uint8_t b : bytes) {
+              if (used == sizeof(buf)) reject(1);
+              buf[used++] = b;
+              while (used) {
+                if (buf[0] != 0x55) { reject(1); continue; }
+                if (used < 2) break;
+                if (buf[1] != 0xAA) { reject(1); continue; }
+                if (used < 3) break;
+                const size_t n = buf[2];
+                if (n != 60 && n != 13) { reject(1); continue; }
+                bool restart = false, wait_short = false;
+                if (n == 60) {
+                  for (size_t i = 3; i < 60 && i + 2 < used; ++i) {
+                    if (buf[i] != 0x55 || buf[i+1] != 0xAA || buf[i+2] != 0x0D) continue;
+                    bool all_ff = true;
+                    for (size_t j = i+3; j < used && j < i+13; ++j)
+                      if (buf[j] != 0xFF) { all_ff = false; break; }
+                    if (!all_ff) continue;
+                    if (used >= i+13) { reject(i); restart = true; break; }
+                    wait_short = true;
+                  }
+                }
+                if (restart) continue;
+                if (wait_short || used < n) break;
+                if (n == 13) {
+                  bool all_ff = true;
+                  for (size_t i = 3; i < 13; ++i) if (buf[i] != 0xFF) all_ff = false;
+                  if (!all_ff) { reject(1); continue; }
+                }
+                if (n == 60 && (buf[7] == 0x55 && buf[8] == 0xAA && buf[9] == 0x3C)) {
+                  reject(7); continue;
+                }
+                if (n == 60 && (buf[7]>0x3F || buf[5]>100 || buf[6]>15)) { reject(1); continue; }
+                flush_rejected();
+                decode(n);
+                consume(n);
+              }
+            }
+            if (!used && rejected_n>=8) flush_rejected();
+            id(cn6_pending) = used;
+            if (capture_active()) emit_recent();
+
+
+interval:
+  - interval: 250ms
+    then:
+      - lambda: |-
+          const uint32_t now=millis();
+          const bool locked=id(mech_session)==1;
+          const bool lock_fresh=id(cn2_lock_seen) && id(cn2_prev_lock) && uint32_t(now-id(cn2_lock_sample_ms))<=3000;
+          const bool c6=id(cn6_kind)==1 && uint32_t(now-id(cn6_last_long_ms))<=3000;
+          const bool dry=lock_fresh && id(v19_dry_ms) && uint32_t(now-id(v19_dry_ms))<=3000;
+          struct Preheat {
+            uint16_t history[10]={0}; unsigned n=0; uint32_t last=0; int state=-1;
+            void reset(int initial=-1) { n=0; last=0; state=initial; }
+            static int median5(const uint16_t *p) {
+              uint16_t x[5]; for (unsigned i=0;i<5;i++) x[i]=p[i];
+              for (unsigned i=1;i<5;i++) for(unsigned j=i;j>0 && x[j]<x[j-1];j--){uint16_t tmp=x[j];x[j]=x[j-1];x[j-1]=tmp;}
+              return x[2];
+            }
+            int push(uint32_t ms, uint16_t v) {
+              if(v<279 || v>360){ reset(); return -1; }
+              if(last && ms==last) return n>=10?state:-1;
+              if(last && (uint32_t(ms-last)<800 || uint32_t(ms-last)>1300)) reset();
+              last=ms;
+              if(n<10) history[n++]=v;
+              else {for(unsigned i=0;i<9;i++) history[i]=history[i+1];history[9]=v;}
+              if(n<10) return -1;
+              int delta=median5(history+5)-median5(history);
+              if(delta<=-3) state=1;
+              else if(delta>=3) state=0;
+              return state;
+            }
+          };
+          static Preheat preheat;
+          static bool preheat_active=false;
+          static int preheat_state=-1;
+          const bool new_session=locked && (!id(v19_auto_seen) || id(v19_auto_token)!=id(mech_start_ms));
+          if (new_session || !locked) {
+            preheat.reset(); preheat_active=false; preheat_state=-1;
+            if (id(v19_auto_active)) {
+              if (id(v19_auto_program)>=0 && id(v19_auto_covered)>0) {
+                id(v19_auto_last_wh)=id(v19_auto_wh);
+                const bool unknown_start=id(v19_auto_program)==0x05 &&
+                  (new_session || id(v22_mix_delay_state)==1 || id(v22_mix_delay_state)==3);
+                const uint32_t start=(id(v19_auto_program)==0x05 && id(v22_mix_delay_state)==2)?id(v22_mix_active_start_ms):id(v19_auto_token);
+                const uint32_t duration=unknown_start?0:uint32_t((new_session?now:id(mech_end_ms))-start);
+                id(v19_auto_last_cov)=duration ? fminf(100,100.0f*id(v19_auto_covered)/duration) : -1;
+              }
+              id(v19_auto_active)=false;
+            }
+            id(v19_auto_valid)=false; id(v19_dry_hyd_valid)=false;
+            id(v22_main_entry_ms)=id(v22_main_anchor_ms)=0; id(v22_main_anchor_s)=-1;
+          }
+          if (new_session) {
+            id(v19_auto_seen)=true; id(v19_auto_token)=id(mech_start_ms); id(v19_auto_active)=true;
+            id(v19_auto_wh)=0; id(v19_auto_covered)=0; id(v19_auto_program)=-1;
+            id(v19_auto_tick)=now; id(v19_auto_phase)=-1;
+          }
+          if (!locked || !id(v19_auto_active)) return;
+          if (c6 && id(v19_auto_program)<0 && uint32_t(now-id(cn6_last_long_ms))<=uint32_t(now-id(v19_auto_token))) id(v19_auto_program)=id(cn6_program);
+          const uint32_t hdt=uint32_t(now-id(v19_dry_hyd_tick));
+          if (dry && (id(v19_dry_mask)&2) && id(cn2_fill_ms) && uint32_t(now-id(cn2_fill_ms))<=3000 && (id(cn2_fill_mask)&7)) id(stats_water_unknown)=true;
+          if (id(v19_dry_hyd_valid) && dry && hdt<=1000) {
+            if (id(v19_dry_prev_mask) & 2) id(v19_cond_ms)+=hdt;
+            if (id(v19_dry_prev_mask) & 4) id(v19_fan_ms)+=hdt;
+          } else if (!dry && uint32_t(now-id(mech_start_ms))>3000) id(v19_dry_hyd_partial)=true;
+          id(v19_dry_hyd_valid)=dry; id(v19_dry_hyd_tick)=now; id(v19_dry_prev_mask)=id(v19_dry_mask);
+          const int phase=id(cn6_phase);
+          const bool same_program=c6 && id(v19_auto_program)>=0 && id(v19_auto_program)==id(cn6_program);
+          const bool cotton=same_program && id(cn6_program)==0x2F;
+          const bool mix_wash=same_program && id(cn6_program)==0x05 && phase>=2 && phase<=0x18;
+          float p=NAN;
+          const bool motor_valid=c6 && id(v191_motor_cn6)<=1500;
+          const bool dry_return=dry && id(v19_dry_low_ms) && uint32_t(now-id(v19_dry_low_ms))<=3000 && id(v21_dry_feedback_valid);
+          const bool ck_ready=id(v19_thermal_a)>0 && id(v19_thermal_b)>0;
+          const bool preheat_window=cotton && lock_fresh && phase==0x1D &&
+            id(v19_thermal_a)==0 && id(v19_thermal_b)==0 && uint32_t(now-id(cn6_last_long_ms))<=1300;
+          if (!preheat_window) {
+            preheat.reset(); preheat_active=false; preheat_state=-1;
+          } else {
+            if (!preheat_active) {
+              const bool entry=!new_session && id(v19_auto_phase)>=2 && id(v19_auto_phase)<=0x1B &&
+                uint32_t(now-id(v19_auto_tick))<=1000;
+              preheat.reset(entry?0:-1); preheat_active=true;
+            }
+            preheat_state=preheat.push(id(cn6_last_long_ms),id(v21_dry_voltage_word));
+          }
+          if (preheat_window && dry_return && (id(v19_dry_mask)&4) && preheat_state>=0 &&
+              id(cn2_heat_command_ms) && uint32_t(now-id(cn2_heat_command_ms))<=3000 && !id(cn2_heat_command)) {
+            p=70.0f+(preheat_state==1?1645.0f:0.0f);
+          } else if (cotton && dry_return && (phase==0x1E || (phase==0x1D && ck_ready)) && (id(v19_dry_mask)&4))
+            p=70.0f+(id(v19_dry_feedback)?1700.0f:0.0f);
+          else if (cotton && dry_return && phase==0x1F && motor_valid && !(id(v19_dry_mask)&1))
+            p=14.266f+1.059f*id(v191_motor_cn6)+((id(v19_dry_mask)&4)?46.0f:0.0f)+((id(v19_dry_mask)&2)?7.0f:0.0f);
+          else if (cotton && phase>=2 && phase<=0x1B && dry && id(v19_dry_mask)==0 && motor_valid &&
+            id(cn2_fill_ms) && uint32_t(now-id(cn2_fill_ms))<=3000 && id(cn2_heat_command_ms) &&
+            uint32_t(now-id(cn2_heat_command_ms))<=3000 && !(id(cn2_fill_mask)&0xF0)) {
+            const int m=id(cn2_fill_mask);
+            p=14.266f+1.059f*id(v191_motor_cn6)+(id(cn2_heat_command)?1950.0f:0.0f)
+              +((m&1)?7:0)+((m&2)?7:0)+((m&4)?7:0)+((m&8)?19:0);
+          }
+          if (mix_wash && lock_fresh && motor_valid &&
+              id(cn2_fill_ms) && uint32_t(now-id(cn2_fill_ms))<=3000 &&
+              id(cn2_heat_command_ms) && uint32_t(now-id(cn2_heat_command_ms))<=3000 &&
+              id(cn2_heat_feedback_ms) && uint32_t(now-id(cn2_heat_feedback_ms))<=3000 &&
+              !(id(cn2_fill_mask)&0xF0) && id(v110_cn6_cond)==0 &&
+              (!dry || id(v19_dry_mask)==0) && (!dry_return || !id(v19_dry_feedback)) &&
+              id(cn6_heat)<=1 && id(cn2_heat_command)==id(cn2_heat_feedback) &&
+              id(cn2_heat_command)==(id(cn6_heat)!=0)) {
+            const int m=id(cn2_fill_mask);
+            p=14.266f+1.059f*id(v191_motor_cn6)+(id(cn2_heat_feedback)?1950.0f:0.0f)
+              +((m&1)?7:0)+((m&2)?7:0)+((m&4)?7:0)+((m&8)?19:0);
+          }
+          const bool generic_phase=(phase>=2 || (phase==0 && id(cn6_program)==0x1D) ||
+            (phase==1 && (id(cn6_program)==0x1C || id(cn6_program)==0x3E))) && phase!=0x1D;
+          if (!cotton && !mix_wash && same_program && generic_phase && dry_return && motor_valid &&
+              !(id(v19_dry_mask)&0xF8) && id(cn2_fill_ms) &&
+              uint32_t(now-id(cn2_fill_ms))<=3000 && id(cn2_heat_command_ms) &&
+              uint32_t(now-id(cn2_heat_command_ms))<=3000 && !(id(cn2_fill_mask)&0xF0)) {
+            const int m=id(cn2_fill_mask), d=id(v19_dry_mask);
+            if ((!((d&4) && (id(v19_dry_feedback) || (d&1))) || ck_ready) &&
+                !(id(cn2_heat_command) && (id(v19_dry_feedback) || (d&1))) &&
+                (!(d&1) || id(v19_dry_feedback))) {
+              const bool express_idle = id(cn6_program)==0x0F && id(v191_motor_cn6)==0 &&
+                ((phase==0x02 && (m==0 || m==1 || m==4)) || (phase==0x0D && (m==0 || m==5))) &&
+                d==0 && !id(v19_dry_feedback) && !id(cn2_heat_command) && id(cn6_heat)==0 &&
+                id(cn2_heat_feedback_ms) && uint32_t(now-id(cn2_heat_feedback_ms))<=3000 &&
+                !id(cn2_heat_feedback);
+              const float base_w=express_idle?5.43f:14.266f;
+              p=base_w+1.059f*id(v191_motor_cn6)+(id(cn2_heat_command)?1950.0f:0.0f)
+                +(id(v19_dry_feedback)?1700.0f:0.0f)
+                +((m&1)?7:0)+((m&2)?7:0)+((m&4)?7:0)+((m&8)?19:0)
+                +((d&4)?46:0)+((d&2)?7:0);
+            }
+          }
+          const bool main_counter_phase=cotton && phase==0x1E;
+          if (!main_counter_phase) {
+            id(v22_main_entry_ms)=id(v22_main_anchor_ms)=0; id(v22_main_anchor_s)=-1;
+          } else {
+            const bool lock_observed=id(cn2_lock_seen) && uint32_t(now-id(cn2_lock_sample_ms))<=3000;
+            const bool fan_observed=id(v19_dry_ms) && uint32_t(now-id(v19_dry_ms))<=3000;
+            const bool feedback_observed=id(v19_dry_low_ms) && uint32_t(now-id(v19_dry_low_ms))<=3000;
+            const bool contradicted=(lock_observed && !id(cn2_prev_lock)) ||
+              (fan_observed && !(id(v19_dry_mask)&4)) ||
+              (feedback_observed && !id(v21_dry_feedback_valid));
+            if (contradicted) {
+              id(v22_main_entry_ms)=now; id(v22_main_anchor_ms)=0; id(v22_main_anchor_s)=-1;
+            }
+            if (!id(v22_main_entry_ms)) id(v22_main_entry_ms)=now;
+            const uint32_t ms=id(v19_dry_counter_ms);
+            const int sec=id(v19_dry_seconds);
+            if (!contradicted && lock_fresh && dry_return && (id(v19_dry_mask)&4) && ms && sec>=0 &&
+                uint32_t(now-ms)<=3000 && uint32_t(now-ms)<=uint32_t(now-id(v22_main_entry_ms)) &&
+                ms!=id(v22_main_anchor_ms)) {
+              if (id(v22_main_anchor_s)>=0) {
+                const uint32_t span=uint32_t(ms-id(v22_main_anchor_ms));
+                const int heat=sec-id(v22_main_anchor_s);
+                if (span>0 && span<=120000 && heat>=0 && uint32_t(heat)<=span/1000+2) {
+                  id(v19_auto_wh)+=(70.0*double(span)/1000.0+1700.0*double(heat))/3600.0;
+                  id(v19_auto_covered)+=span;
+                }
+              }
+              id(v22_main_anchor_ms)=ms; id(v22_main_anchor_s)=sec;
+            }
+          }
+          const uint32_t dt=uint32_t(now-id(v19_auto_tick));
+          if (!main_counter_phase && id(v19_auto_valid) && std::isfinite(p) && dt<=1000 && phase==id(v19_auto_phase)) {
+            id(v19_auto_wh)+=id(v19_auto_prev)*double(dt)/3600000.0;
+            id(v19_auto_covered)+=dt;
+          }
+          id(v19_auto_valid)=std::isfinite(p); id(v19_auto_prev)=p; id(v19_auto_tick)=now; id(v19_auto_phase)=phase;
+  - interval: 500ms
+    then:
+      - lambda: |-
+          const uint32_t now = millis();
+          const bool fresh = id(cn6_kind) == 1 &&
+            uint32_t(now - id(cn6_last_long_ms)) <= 5000;
+          const bool unlocked = id(cn2_lock_seen) && !id(cn2_prev_lock) &&
+            uint32_t(now - id(cn2_lock_sample_ms)) <= 3000;
+          const bool stopped = id(cn2_speed_ms) != 0 &&
+            uint32_t(now - id(cn2_speed_ms)) <= 3000 && id(cn2_speed_latest) == 0;
+          const bool express_end = id(cn6_program) == 0x0F && id(cn6_phase) == 0x1A && stopped;
+          const bool motor_contradiction = id(cn2_speed_ms) != 0 &&
+            uint32_t(now-id(cn2_speed_ms))<=3000 && id(cn2_speed_latest)!=0;
+          const bool mix_end = id(cn6_program) == 0x05 && id(cn6_phase) == 0x20 && !motor_contradiction &&
+            id(cn2_fill_ms) && uint32_t(now-id(cn2_fill_ms))<=3000 && !(id(cn2_fill_mask)&0x0F) &&
+            id(cn2_heat_command_ms) && uint32_t(now-id(cn2_heat_command_ms))<=3000 && !id(cn2_heat_command) &&
+            id(cn6_speed_final_raw) == 0 && id(cn6_rinse_candidate) == 0 &&
+            id(cn6_unlock_raw) == 0x32 && id(cn6_heat) == 0 && id(cn6_pump) == 0 &&
+            id(cn6_valve) == 0 && id(cn2_lock_secondary_ms) &&
+            uint32_t(now - id(cn2_lock_secondary_ms)) <= 3000 && id(cn2_lock_secondary) == 0x0A;
+          const bool cotton_end = id(cn6_program)==0x2F && id(cn6_phase)==0x23 && !motor_contradiction &&
+            id(cn6_speed_final_raw)==0 && id(cn6_rinse_candidate)==0 &&
+            id(cn6_unlock_raw)==0x32 && id(cn2_lock_secondary)==0x0A &&
+            id(cn2_lock_secondary_ms) && uint32_t(now-id(cn2_lock_secondary_ms))<=3000 &&
+            id(cn2_fill_ms) && uint32_t(now-id(cn2_fill_ms))<=3000 && id(cn2_fill_mask)==0 &&
+            id(cn2_heat_command_ms) && uint32_t(now-id(cn2_heat_command_ms))<=3000 && !id(cn2_heat_command) &&
+            id(v19_dry_ms) && uint32_t(now-id(v19_dry_ms))<=3000 && id(v19_dry_mask)==0 &&
+            id(cn6_heat)==0 && id(cn6_pump)==0 && id(cn6_valve)==0 && id(v110_cn6_cond)==0;
+          id(cn6_finish_flag) = !id(machine_shutdown_pending) && id(machine_state) != 3 &&
+            fresh && (express_end || mix_end || cotton_end) && id(cn6_end_streak) >= 2 && unlocked &&
+            (id(cn6_seen_active) || id(cn6_finished_latch));
+          if (id(cn6_finish_flag) && id(cn6_seen_active) && !id(cn2_shutdown_latched)) {
+            if (!id(cn6_finished_latch)) {
+              if (id(mech_session)==2 && id(stats_program)==id(cn6_program) &&
+                  uint32_t(now-id(mech_end_ms))<=10000) ++id(stats_completed);
+              if (id(stats_mix_initial) >= 0 && id(cn6_program) == 0x05) {
+                id(stats_mix_finished) = true;
+                id(stats_mix_finish_ms) = id(mech_end_ms);
+              }
+            }
+            if (!id(cn6_finished_latch)) {
+              id(v20_last_program)=id(cn6_program);
+              const bool session_ok=id(mech_session)==2 && id(stats_program)==id(cn6_program) &&
+                uint32_t(now-id(mech_end_ms))<=10000;
+              const bool initial_ok=session_ok && id(v19_initial_program)==id(cn6_program) && !id(v20_phase_partial);
+              const bool delay_known=id(cn6_program)!=0x05 || id(v22_mix_delay_state)==0 || id(v22_mix_delay_state)==2;
+              const uint32_t start=(id(cn6_program)==0x05 && id(v22_mix_delay_state)==2)?id(v22_mix_active_start_ms):id(mech_start_ms);
+              const uint32_t span=session_ok && delay_known?uint32_t(id(mech_end_ms)-start):0;
+              id(v20_last_full)=initial_ok && !id(mech_partial) && span>0 &&
+                double(id(v20_phase_covered_ms))/double(span)>=0.95;
+              id(v20_last_duration_s)=session_ok && delay_known?int(span/1000):-1;
+              id(v20_last_phase_coverage)=span?fminf(100,100.0f*id(v20_phase_covered_ms)/span):-1;
+              const bool cd=session_ok && id(cn6_program)==0x2F;
+              id(v20_last_preheat_s)=cd&&id(v20_preheat_ms)?int(id(v20_preheat_ms)/1000):-1;
+              id(v20_last_drying_s)=cd&&id(v20_drying_ms)?int(id(v20_drying_ms)/1000):-1;
+              id(v20_last_cool_s)=cd&&id(v20_cool_ms)?int(id(v20_cool_ms)/1000):-1;
+              id(v20_last_weigh_a)=session_ok?id(stats_weigh_a):-1;
+              id(v20_last_weigh_b)=session_ok?id(stats_weigh_b):-1;
+              id(v20_last_initial)=session_ok && id(v19_initial_program)==id(cn6_program)?id(v19_initial_duration):-1;
+              id(v20_last_after_weigh)=session_ok?id(v20_after_weigh):-1;
+            }
+            id(cn6_finished_latch) = true;
+            id(cn6_seen_active) = false;
+          }
+
+  - interval: 1s
+    then:
+      - lambda: |-
+          const uint32_t now = millis();
+          const bool seen2 = id(cn2_frames) != 0;
+          const bool seen6 = id(cn6_complete) != 0 || id(cn6_short) != 0;
+          const bool raw2 = id(cn2_rx_bytes) != 0 && uint32_t(now - id(cn2_rx_last_ms)) < 8000;
+          const bool raw6 = id(cn6_rx_bytes) != 0 && uint32_t(now - id(cn6_rx_last_ms)) < 8000;
+          const bool live2 = seen2 && uint32_t(now - id(cn2_last_ms)) <= 5000;
+          const bool live6 = seen6 && uint32_t(now - id(cn6_last_frame_ms)) <= 5000;
+          const bool undecoded2 = raw2 && (!seen2 ||
+            uint32_t(now - id(cn2_rx_last_ms)) < uint32_t(now - id(cn2_last_ms)));
+          const bool undecoded6 = raw6 && (!seen6 ||
+            uint32_t(now - id(cn6_rx_last_ms)) < uint32_t(now - id(cn6_last_frame_ms)));
+          if (uint32_t(now - id(haier_boot_ms)) >= 15000) id(haier_boot_grace_done) = true;
+          const uint32_t shutdown_age = uint32_t(now - id(cn2_poweroff_seen_ms));
+          if (id(machine_state) == 3 && !raw2 && !raw6) {
+          } else if (id(machine_shutdown_pending) && shutdown_age >= 8000 && !raw2 && !raw6) {
+            id(machine_state) = 3;
+            id(machine_shutdown_pending) = false;
+          } else {
+            if (id(machine_shutdown_pending) && shutdown_age >= 30000)
+              id(machine_shutdown_pending) = false;
+            if (id(machine_shutdown_pending)) id(machine_state) = 2;
+            else if (live2 || live6) id(machine_state) = 1;
+            else if (!id(haier_boot_grace_done)) id(machine_state) = 0;
+            else if (raw2 || raw6 || undecoded2 || undecoded6) id(machine_state) = 6;
+            else if ((seen2 || seen6) && id(cn6_finished_latch) && id(cn2_lock_seen) &&
+                     !id(cn2_prev_lock) && id(mech_session) != 1) id(machine_state) = 5;
+            else if (seen2 || seen6) id(machine_state) = 4;
+            else id(machine_state) = 5;
+          }
+          if (id(machine_state) == 3 || id(machine_state) == 5) {
+            id(cn2_speed).publish_state(0);
+            id(cn2_target).publish_state(0);
+            id(cn2_rotating).publish_state(false);
+            id(cn2_drain_candidate).publish_state(false);
+            id(cn2_valve_01).publish_state(false);
+            id(cn2_valve_04).publish_state(false);
+          }
+          if (id(hyd_active)) {
+            if (!live2 || !id(cn2_lock_seen) || uint32_t(now - id(cn2_lock_sample_ms)) > 5000 ||
+                (id(hyd_valid) && uint32_t(now - id(hyd_ms)) > 3000)) {
+              id(hyd_partial) = true;
+              id(hyd_valid) = false;
+            }
+            if (id(machine_state) == 3) {
+              id(hyd_active) = false;
+              id(hyd_valid) = false;
+              id(hyd_partial) = true;
+              id(hyd_end_ms) = now;
+            }
+          }
+          if (id(mech_session) == 1) {
+            if (!live2 || !id(cn2_lock_seen) || uint32_t(now - id(cn2_lock_sample_ms)) > 5000) {
+              id(mech_partial) = true;
+              id(mech_b0_valid) = false;
+              id(mech_speed_valid) = false;
+            }
+            if (id(mech_b0_valid) && uint32_t(now - id(mech_b0_ms)) > 3000)
+              id(mech_b0_valid) = false;
+            if (id(mech_speed_valid) && uint32_t(now - id(mech_speed_ms)) > 3000) {
+              id(mech_partial) = true;
+              id(mech_speed_valid) = false;
+            }
+            if (id(machine_state) == 3) {
+              id(mech_session) = 2;
+              id(mech_end_ms) = now;
+              id(mech_partial) = true;
+            }
+          }
+          static int cross_previous = -1;
+          int cross = 0;
+          if (id(cn2_lock_seen) && uint32_t(now - id(cn2_lock_sample_ms)) <= 1500 &&
+              id(cn2_lock_secondary_ms) && uint32_t(now - id(cn2_lock_secondary_ms)) <= 1500 &&
+              (id(cn2_lock_secondary) == 9 || id(cn2_lock_secondary) == 10)) {
+            cross = (id(cn2_prev_lock) == (id(cn2_lock_secondary) == 9)) ? 1 : 2;
+            if (id(cn6_kind) == 1 && uint32_t(now - id(cn6_last_long_ms)) <= 1500 &&
+                id(cn6_unlock_raw) == 0x32) {
+              cross = id(cn2_prev_lock) ? 2 : (cross == 1 ? 3 : 2);
+            }
+          }
+          if (cross != cross_previous) {
+            ESP_LOGD("haier_cross", "Porte: correlation=%d CN2=%d secondaire=%02X CN6[18]=%02X commande=%02X",
+              cross, int(id(cn2_prev_lock)), unsigned(id(cn2_lock_secondary)),
+              unsigned(id(cn6_unlock_raw)), unsigned(id(cn2_lock_command_raw)));
+            cross_previous = cross;
+          }
+          int code = 0;
+          if (id(machine_state) == 4 || id(machine_state) == 6) code = 2;
+          else if (id(machine_state) == 5) code = 3;
+          else if (id(machine_state) == 1 && live6 && !live2) code = 1;
+          else if (id(machine_state)==1 && live2 && id(mech_session)==1 && id(cn2_lock_seen) &&
+                   id(cn2_prev_lock) && uint32_t(now-id(cn2_lock_sample_ms))<=3000 &&
+                   id(cn6_complete)>0 && uint32_t(now-id(cn6_last_frame_ms))>8000) code = 4;
+          if (code != id(haier_watchdog_code)) {
+            id(haier_watchdog_code) = code;
+            if (code == 2) ESP_LOGW("haier_watchdog", "Réception interrompue ou non décodable");
+            else if (code == 1) ESP_LOGW("haier_watchdog", "CN6 actif, CN2 absent");
+            else if (code == 4) ESP_LOGW("haier_watchdog", "CN2 actif, CN6 absent pendant le verrouillage");
+            else ESP_LOGI("haier_watchdog", "État de surveillance : %d", code);
+          }
+
+binary_sensor:
+  - platform: template
+    name: "Machine active"
+    filters: [{timeout: 2s}]
+    id: haier_machine_active
+    lambda: |-
+      if (id(machine_state) == 1) return true;
+      if (id(machine_state) == 3 || id(machine_state) == 5) return false;
+      return {};
+  - platform: template
+    name: "Défaut de communication"
+    device_class: problem
+    entity_category: diagnostic
+    lambda: return id(haier_watchdog_code) == 1 || id(haier_watchdog_code) == 2 || id(haier_watchdog_code) == 4;
+  - platform: template
+    name: "CN6 - Bus actif"
+    entity_category: diagnostic
+    lambda: |-
+      return (id(cn6_complete) || id(cn6_short)) &&
+             uint32_t(millis() - id(cn6_last_frame_ms)) <= 5000;
+  - platform: template
+    name: "CN2 - Bus actif"
+    lambda: |-
+      return id(cn2_frames) != 0 &&
+             uint32_t(millis() - id(cn2_last_ms)) <= 5000;
+  - {platform: template, name: Tambour en rotation, id: cn2_rotating, filters: [{timeout: 5s}]}
+  - {platform: template, internal: true, name: Verrouillage probable, id: cn2_lock_candidate, filters: [{timeout: 5s}]}
+  - {platform: template, name: Commande pompe de vidange, id: cn2_drain_candidate, filters: [{timeout: 10s}]}
+  - {platform: template, name: Commande électrovanne assouplissant, id: cn2_valve_01, filters: [{timeout: 10s}]}
+  - {platform: template, name: Commande électrovanne lavage principal, id: cn2_valve_04, filters: [{timeout: 10s}]}
+
+  - platform: template
+    name: "Remplissage en cours"
+    id: haier_filling
+    device_class: running
+    filters: [{timeout: 6s}]
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return false;
+      if (!id(cn2_fill_ms) || uint32_t(millis() - id(cn2_fill_ms)) > 5000) return {};
+      return (id(cn2_fill_mask) & 0x05) != 0;
+
+  - platform: template
+    name: "Programme terminé observé"
+    id: cn6_cycle_done
+    lambda: return id(cn6_finished_latch);
+  - platform: template
+    name: "Demande de chauffe lavage"
+    filters: [{timeout: 6s}]
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return false;
+      if (!id(cn2_heat_command_ms) || uint32_t(millis() - id(cn2_heat_command_ms)) > 5000) return {};
+      return id(cn2_heat_command);
+  - platform: template
+    name: "Commande électrovanne de pulvérisation"
+    filters: [{timeout: 6s}]
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return false;
+      if (!(id(cn2_fill_ms) && uint32_t(millis()-id(cn2_fill_ms))<=5000)) return {};
+      return (id(cn2_fill_mask)&2)!=0;
+
+  - platform: template
+    name: "Commande électrovanne de condensation"
+    filters: [{timeout: 6s}]
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return false;
+      const uint32_t now=millis();
+      if (id(v19_dry_ms) && uint32_t(now-id(v19_dry_ms))<=5000)
+        return (id(v19_dry_mask)&2)!=0;
+      if (id(cn6_kind)==1 && uint32_t(now-id(cn6_last_long_ms))<=5000 && id(v110_cn6_cond)<=1)
+        return id(v110_cn6_cond)==1;
+      return {};
+
+  - platform: template
+    name: "Commande ventilateur de séchage"
+    filters: [{timeout: 6s}]
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return false;
+      if (!(id(v19_dry_ms) && uint32_t(millis()-id(v19_dry_ms))<=5000)) return {};
+      return (id(v19_dry_mask)&4)!=0;
+
+  - platform: template
+    name: "Demande de chauffe du séchage"
+    filters: [{timeout: 6s}]
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return false;
+      if (!(id(v19_dry_ms) && uint32_t(millis()-id(v19_dry_ms))<=5000)) return {};
+      return (id(v19_dry_mask)&1)!=0;
+
+sensor:
+  - platform: template
+    name: "Puissance de chauffe lavage estimée"
+    internal: true
+    id: rc3_wash_heat_power
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return 0.0f;
+      if (!id(cn2_heat_command_ms) || uint32_t(millis()-id(cn2_heat_command_ms))>5000) return NAN;
+      if (!id(cn2_heat_command)) return 0.0f;
+      const float ref=1950.0f;
+      return std::isfinite(ref) && ref>=1200.0f && ref<=2400.0f ? ref : NAN;
+  - platform: template
+    name: "Puissance comptabilisée du séchage (estimée)"
+    id: rc3_dry_heat_power
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return 0.0f;
+      const uint32_t now=millis();
+      if (id(machine_state)!=1 || id(cn6_kind)!=1 || uint32_t(now-id(cn6_last_long_ms))>3000 ||
+          id(cn6_program)!=0x2F || id(cn6_phase)<0x1D || id(cn6_phase)>0x1F) return NAN;
+      if (!id(v19_dry_low_ms) || uint32_t(now-id(v19_dry_low_ms))>3000 || !id(v21_dry_feedback_valid)) return NAN;
+      if (id(cn6_thermal_16_raw)<11 || id(cn6_thermal_16_raw)>67) return NAN;
+      const uint32_t u=1000u*id(v21_dry_voltage_word)/1414u+3u;
+      if (u<180u || u>260u) return NAN;
+      if (!id(v19_dry_feedback) || id(cn6_thermal_16_raw)<20) return 0.0f;
+      return float(10u*u*u/345u);
+
+  - platform: template
+    name: "Programmes terminés détectés depuis installation"
+    update_interval: 5s
+    accuracy_decimals: 0
+    state_class: total_increasing
+    lambda: |-
+      return id(stats_completed);
+  - {platform: template, internal: true, name: CN2 - Angle de rotation cumulé, id: cn2_angle_signed, unit_of_measurement: '°', accuracy_decimals: 0, update_interval: never, entity_category: diagnostic, filters: [{timeout: 5s}]}
+  - platform: wifi_signal
+    name: "Signal Wi-Fi"
+    id: wifi_rssi_db
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 60s
+  - {platform: template, name: Vitesse du tambour, id: cn2_speed, unit_of_measurement: tr/min, accuracy_decimals: 0, state_class: measurement, update_interval: never, filters: [{timeout: 5s}]}
+  - {platform: template, name: Vitesse de rotation demandée, id: cn2_target, unit_of_measurement: tr/min, accuracy_decimals: 0, update_interval: never, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: CN2 - État 82 A0 octet 1, id: cn2_status, entity_category: diagnostic, accuracy_decimals: 0, update_interval: never, filters: [{timeout: 5s}]}
+  - {platform: template, internal: true, name: CN2 - Masque des sorties, id: cn2_outputs, entity_category: diagnostic, accuracy_decimals: 0, update_interval: never, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: Compteur Haier - électrovanne 1 (limité à 255 s), id: cn2_count_1, entity_category: diagnostic, accuracy_decimals: 0, unit_of_measurement: s, device_class: duration, update_interval: never}
+  - {platform: template, internal: true, name: Compteur Haier - électrovanne 2 (limité à 255 s), id: cn2_count_3, entity_category: diagnostic, accuracy_decimals: 0, unit_of_measurement: s, device_class: duration, update_interval: never}
+  - {platform: template, internal: true, name: Compteur Haier - vidange (limité à 255 s), id: cn2_count_4, entity_category: diagnostic, accuracy_decimals: 0, unit_of_measurement: s, device_class: duration, update_interval: never}
+  - {platform: template, internal: true, entity_category: diagnostic, name: CN2 - Puissance moteur (valeur brute), id: cn2_motor_power_candidate, accuracy_decimals: 0, state_class: measurement, update_interval: never, filters: [{timeout: 10s}]}
+  - {platform: template, internal: false, name: Accélération moteur demandée, id: cn2_accel, accuracy_decimals: 0, update_interval: never, unit_of_measurement: tr/min/s, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: Dernière durée verrouillage observée, id: cn2_last_lock_duration, accuracy_decimals: 0, update_interval: never, unit_of_measurement: s, device_class: duration, state_class: measurement}
+  - {platform: template, internal: true, name: CN2 - Sonde eau (valeur brute), id: cn2_mains_candidate, accuracy_decimals: 0, state_class: measurement, update_interval: never, entity_category: diagnostic, filters: [{timeout: 5s}]}
+  - {platform: template, internal: true, name: CN2 - Tension bus DC candidate, id: cn2_dc_candidate, accuracy_decimals: 0, update_interval: never, unit_of_measurement: V, device_class: voltage, state_class: measurement, entity_category: diagnostic, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: CN2 - Courant moteur (valeur brute), id: cn2_current_candidate, accuracy_decimals: 0, state_class: measurement, update_interval: never, entity_category: diagnostic, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: CN2 - Irrégularité brute, id: cn2_irregularity_raw, accuracy_decimals: 0, update_interval: never, entity_category: diagnostic, filters: [{timeout: 5s}]}
+  - {platform: template, internal: true, name: CN2 - Grandeur thermique moteur A brute, id: cn2_ipm_candidate, accuracy_decimals: 0, state_class: measurement, update_interval: never, entity_category: diagnostic, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: CN2 - Compteur rotation brut, id: cn2_rotation_counter, accuracy_decimals: 0, update_interval: never, entity_category: diagnostic, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: CN2 - Compteur temps brut, id: cn2_time_counter, accuracy_decimals: 0, update_interval: never, entity_category: diagnostic, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: CN2 - Analogique 1 candidat, id: cn2_adc_candidate_1, accuracy_decimals: 0, update_interval: never, entity_category: diagnostic, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: CN2 - Analogique 2 candidat, id: cn2_adc_candidate_2, accuracy_decimals: 0, update_interval: never, entity_category: diagnostic, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: CN2 - Analogique 3 candidat, id: cn2_adc_candidate_3, accuracy_decimals: 0, update_interval: never, entity_category: diagnostic, filters: [{timeout: 10s}]}
+  - {platform: template, internal: true, name: CN2 - État secondaire 83 90, id: cn2_status_secondary, accuracy_decimals: 0, update_interval: never, entity_category: diagnostic, filters: [{timeout: 10s}]}
+  - platform: template
+    name: "Température de l’eau"
+    accuracy_decimals: 0
+    update_interval: 2s
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return NAN;
+      if (id(cn6_kind) == 1 && uint32_t(millis() - id(cn6_last_long_ms)) <= 5000 &&
+          id(cn6_water_temp) <= 100) return id(cn6_water_temp);
+      if (!id(cn2_water_adc_ms) || uint32_t(millis() - id(cn2_water_adc_ms)) > 5000) return NAN;
+      const int adc = id(cn2_water_adc);
+      static const uint8_t temp[] = {51,50,50,49,49,49,48,48,47,47,46,46,45,45,44,44,43,43,42,42,42,41,41,40,40,39,39,38,38,37,37,36,36,35,35,34,34,33,33,32,31,31,30,30,29,29,28,28,27,27,26,25,25,24,24,23,22,22,21,20,20,19,18,18,17,16,16,15,14,13,13,12,11,10};
+      if (adc < 152 || adc > 225) return NAN;
+      return float(temp[adc - 152]);
+  - platform: template
+    name: "Temps restant"
+    accuracy_decimals: 0
+    update_interval: 2s
+    unit_of_measurement: "min"
+    device_class: duration
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return 0.0f;
+      if (id(cn6_kind) != 1 || uint32_t(millis() - id(cn6_last_long_ms)) > 5000) return NAN;
+      return id(cn6_finished_latch) ? 0 : id(cn6_remaining);
+  - platform: template
+    name: "Température entrée air séchage"
+    accuracy_decimals: 1
+    update_interval: 2s
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return NAN;
+      const bool c6=id(cn6_kind)==1 && uint32_t(millis()-id(cn6_last_long_ms))<=5000 &&
+        id(cn6_thermal_15_raw)>=15 && id(cn6_thermal_15_raw)<=120;
+      const bool c2=id(cn2_adc_refresh_ms) && uint32_t(millis()-id(cn2_adc_refresh_ms))<=5000 && id(rc3_ntc_in)>=0;
+      if (c2 && c6 &&
+          abs((id(rc3_ntc_in)+5)/10-id(cn6_thermal_15_raw))<=1) return id(rc3_ntc_in)/10.0f;
+      if (c6) return float(id(cn6_thermal_15_raw));
+      if (c2) return float((id(rc3_ntc_in)+5)/10);
+      return NAN;
+
+  - platform: template
+    name: "Température sortie air séchage"
+    accuracy_decimals: 1
+    update_interval: 2s
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return NAN;
+      const bool c6=id(cn6_kind)==1 && uint32_t(millis()-id(cn6_last_long_ms))<=5000 &&
+        id(cn6_thermal_16_raw)>=11 && id(cn6_thermal_16_raw)<=67;
+      const bool c2=id(cn2_adc_refresh_ms) && uint32_t(millis()-id(cn2_adc_refresh_ms))<=5000 && id(rc3_ntc_out)>=0;
+      if (c2 && c6 &&
+          abs((id(rc3_ntc_out)+5)/10-id(cn6_thermal_16_raw))<=1) return id(rc3_ntc_out)/10.0f;
+      if (c6) return float(id(cn6_thermal_16_raw));
+      if (c2) return float((id(rc3_ntc_out)+5)/10);
+      return NAN;
+
+  - platform: template
+    name: "Cadence du décompte observée"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    unit_of_measurement: "s"
+    update_interval: 5s
+    lambda: |-
+      if (id(machine_state)!=1 || id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>3000 ||
+          id(v19_cadence_n)<3 || id(v19_cadence_phase)!=id(cn6_phase) || id(v19_cadence_prog)!=id(cn6_program) ||
+          uint32_t(millis()-id(v19_cadence_ms))>110000) return NAN;
+      return id(v19_cadence);
+  - platform: template
+    name: "Référence thermique du séchage automatique"
+    accuracy_decimals: 0
+    update_interval: 5s
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    lambda: |-
+      if (id(machine_state)!=1 || id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>5000 ||
+          id(cn6_program)!=0x2F || (id(cn6_phase)!=0x1E && id(cn6_phase)!=0x1F)) return NAN;
+      if (id(v19_ref)<55 || id(v19_ref)>65) return NAN;
+      return float(id(v19_ref));
+
+  - platform: template
+    name: "Énergie chauffe séchage (Coton)"
+    accuracy_decimals: 3
+    update_interval: 5s
+    unit_of_measurement: kWh
+    device_class: energy
+    lambda: |-
+      if (id(machine_state)!=1 || id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>5000 ||
+          id(cn6_program)!=0x2F) return NAN;
+      const int phase=id(cn6_phase);
+      if (!((phase>=0x1D && phase<=0x1F) || (phase==0x23 && id(v19_weighted)>0))) return NAN;
+      return float(id(v19_weighted))/1000.0f;
+
+  - platform: template
+    name: "Puissance électrique estimée"
+    accuracy_decimals: 0
+    update_interval: 2s
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    lambda: |-
+      if (!(id(v19_auto_active) && id(v19_auto_valid))) return NAN;
+      return id(v19_auto_prev);
+  - platform: template
+    name: "Énergie estimée du cycle (portions observées)"
+    accuracy_decimals: 3
+    update_interval: 5s
+    unit_of_measurement: kWh
+    device_class: energy
+    lambda: |-
+      if (!(id(v19_auto_active) && id(v19_auto_program)>=0 && id(v19_auto_covered)>0)) return NAN;
+      return float(id(v19_auto_wh)/1000.0);
+
+  - platform: template
+    name: "Énergie estimée de la dernière session observée"
+    accuracy_decimals: 3
+    update_interval: 10s
+    unit_of_measurement: kWh
+    device_class: energy
+    lambda: |-
+      if (id(v19_auto_last_wh)<0) return NAN;
+      return float(id(v19_auto_last_wh)/1000.0);
+  - platform: template
+    name: "Couverture énergétique du cycle en cours"
+    accuracy_decimals: 1
+    update_interval: 5s
+    unit_of_measurement: "%"
+    entity_category: diagnostic
+    lambda: |-
+      if (!id(v19_auto_active)) return NAN;
+      if (id(v19_auto_program)==0x05 && (id(v22_mix_delay_state)==1 || id(v22_mix_delay_state)==3)) return NAN;
+      const uint32_t start=(id(v19_auto_program)==0x05 && id(v22_mix_delay_state)==2)?id(v22_mix_active_start_ms):id(v19_auto_token);
+      const uint32_t elapsed=uint32_t(millis()-start);
+      if (!elapsed) return NAN;
+      return fminf(100.0f,100.0f*id(v19_auto_covered)/elapsed);
+  - platform: template
+    name: "Couverture énergétique de la dernière session"
+    accuracy_decimals: 1
+    update_interval: 10s
+    unit_of_measurement: "%"
+    lambda: |-
+      if (id(v19_auto_last_cov)<0) return NAN;
+      return id(v19_auto_last_cov);
+
+  - platform: template
+    name: "Durée du cycle actif"
+    id: v20_elapsed_sensor
+    accuracy_decimals: 1
+    update_interval: 5s
+    unit_of_measurement: "min"
+    device_class: duration
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return 0.0f;
+      if (id(machine_state)==1 && id(mech_session)!=1 && id(cn2_lock_seen) && !id(cn2_prev_lock)) return 0.0f;
+      if (id(mech_session)!=1 || !id(cn2_lock_seen) || !id(cn2_prev_lock) ||
+          uint32_t(millis()-id(cn2_lock_sample_ms))>3000 || id(cn6_kind)!=1 ||
+          uint32_t(millis()-id(cn6_last_long_ms))>5000 || (id(cn6_program)==0x05 && id(cn6_phase)==1)) return NAN;
+      if (id(cn6_program)==0x05 && (id(v22_mix_delay_state)==1 || id(v22_mix_delay_state)==3)) return NAN;
+      const uint32_t start=(id(cn6_program)==0x05 && id(v22_mix_delay_state)==2)?id(v22_mix_active_start_ms):id(mech_start_ms);
+      return uint32_t(millis()-start)/60000.0f;
+text_sensor:
+  - platform: template
+    name: "Option de séchage — signature observée"
+    update_interval: 1s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"Aucun programme actif"};
+      if (id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>3000) return {"Données non reçues"};
+      if (id(cn6_finished_latch) || id(cn6_phase)>=0x22) return {"Cycle terminé"};
+      const int program=id(cn6_program);
+      if (program==0x03 || program==0x0A || program==0x13 || program==0xA4 || program==0x3E)
+        return {"Option non disponible pour ce programme"};
+      if (program==0x01) {
+        if (id(v22_option_dry)==7)
+          return {"Lavage et séchage — profil 247 min, lavage 30 min (observé) — niveau non réglable"};
+        return {"Séchage prévu — niveau non réglable (notice)"};
+      }
+      if (program==0x1D) {
+        if (id(v22_option_dry)==6)
+          return {"Séchage seul — profil initial 170 min (observé)"};
+        return {"Séchage seul — profil initial non reconnu"};
+      }
+      const int option=id(v22_option_dry);
+      const uint32_t now=millis();
+      const bool dry_heat_confirmed=id(cn2_lock_seen) && id(cn2_prev_lock) &&
+          uint32_t(now-id(cn2_lock_sample_ms))<=3000 &&
+          id(v19_dry_ms) && uint32_t(now-id(v19_dry_ms))<=3000 && (id(v19_dry_mask)&1) &&
+          id(v19_dry_low_ms) && uint32_t(now-id(v19_dry_low_ms))<=3000 &&
+          id(v21_dry_feedback_valid) && id(v19_dry_feedback);
+
+      if ((program==0x05 || program==0x30 || program==0x14 || program==0x43 ||
+           program==0x0F || program==0x1C) && option>=11) {
+        const char *profile=nullptr;
+        if (option==11) profile="Repassage";
+        if (option==12) profile="Prêt à porter";
+        if (option==13) profile="Prêt à ranger";
+        if (option==14) profile="Repassage ou durée fixe 150 min";
+        std::string message;
+        if (profile) message=std::string("Profil temporel calculé : ")+profile;
+        else if (option>=21 && option<=27) {
+          char msg[100]; snprintf(msg,sizeof(msg),"Profil temporel calculé : durée fixe %d min",(option-20)*30);
+          message=msg;
+        }
+        if (!message.empty()) {
+          message+=" (niveau non lu)";
+          if (dry_heat_confirmed) message+=" — chauffe confirmée";
+          return {message};
+        }
+      }
+      if (program!=0x2F && dry_heat_confirmed)
+        return {"Commande et retour séchage actifs — niveau non lu"};
+      if (program!=0x2F && option==1) return {"Sans séchage (signature standard observée)"};
+      if (program!=0x2F) return {"Niveau non caractérisé pour ce programme"};
+      static const char *labels[]={"Sans séchage","Cintre barré — prêt à porter","Fer à repasser","T-shirt soleil — prêt à ranger","Trois logos — séchage temporisé"};
+      if (option<1 || option>5) return {"Signature non reconnue"};
+      if (id(cn6_phase)>2) return {std::string("Signature initiale observée : ")+labels[option-1]};
+      return {std::string(labels[option-1])+" (signature observée)"};
+  - platform: template
+    name: "Traitement des taches — signature observée"
+    update_interval: 1s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"Aucun programme actif"};
+      if (id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>3000) return {"Données non reçues"};
+      if (id(cn6_finished_latch) || id(cn6_phase)>=0x22) return {"Cycle terminé"};
+      const int program=id(cn6_program);
+      if (program==0x01 || program==0x03 || program==0x0A || program==0x0F || program==0x13 ||
+          program==0x14 || program==0x1C || program==0x1D || program==0x27 || program==0x3E ||
+          program==0x43 || program==0xA4) return {"Option non disponible pour ce programme"};
+      const int option=id(v22_option_stain);
+      static const char *labels[]={"Herbe","Vin","Jus","Sang","Terre / boue","Lait"};
+      if (program==0x05 || program==0x30) {
+        if (option==7) return {"Signature standard — aucune tache reconnue"};
+        if (option>=11 && option<=16)
+          return {std::string("Profil calculé : ")+labels[option-11]+" (sélecteur non lu)"};
+        return {"Signature de tache non reconnue pour ce programme"};
+      }
+      if (program!=0x2F) return {"Non caractérisé pour ce programme"};
+      if (option==7) return {"Signature standard — aucune tache reconnue"};
+      if (option<1 || option>6) return {"Signature non reconnue"};
+      if (id(cn6_phase)>4) return {std::string("Signature initiale observée : ")+labels[option-1]};
+      return {std::string(labels[option-1])+" (signature observée)"};
+  - platform: template
+    name: "Rinçage+ — signature observée"
+    update_interval: 1s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"Aucun programme actif"};
+      if (id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>3000) return {"Données non reçues"};
+      const int program=id(cn6_program);
+      if (program==0x01 || program==0x1C || program==0x1D || program==0x3E || program==0xA4)
+        return {"Option non disponible pour ce programme"};
+      if (program!=0x2F && program!=0x03 && program!=0x05 &&
+          program!=0x0A && program!=0x0F && program!=0x13 && program!=0x14 && program!=0x27 &&
+          program!=0x30 && program!=0x43) return {"Non caractérisé pour ce programme"};
+      if (id(cn6_finished_latch) || id(cn6_phase)>=0x22) return {"Cycle terminé"};
+      const int option=id(v22_option_rinse);
+      static const char *labels[]={"P0","P1","P2","P3"};
+      if (option<1 || option>4) return {"Réglage initial non observé"};
+      if (program!=0x2F) {
+        char msg[100]; snprintf(msg,sizeof(msg),"Écart : +%d rinçage(s) vs base 979/959",option-1);
+        return {std::string(msg)};
+      }
+      if (id(cn6_phase)>2) return {std::string("Réglage initial observé : ")+labels[option-1]};
+      return {std::string(labels[option-1])+" (compteur initial)"};
+  - platform: template
+    name: "i-Refresh — durée observée"
+    update_interval: 1s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"Aucun programme actif"};
+      if (id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>3000) return {"Données non reçues"};
+      const int program=id(cn6_program);
+      if (program==0x01 || program==0x05 || program==0x0F || program==0x14 || program==0x1C ||
+          program==0x1D || program==0x27 || program==0x43 || program==0xA4)
+        return {"Option non disponible pour ce programme (notice)"};
+      if (program!=0x3E) return {"Durée i-Refresh non observée"};
+      if (id(cn6_finished_latch) || id(cn6_phase)>=0x22) return {"Cycle terminé"};
+      const int option=id(v22_option_refresh);
+      static const char *labels[]={"33 min","38 min","43 min","48 min","53 min","58 min"};
+      if (option<1 || option>6) return {"Signature non reconnue"};
+      if (id(cn6_phase)>1) return {std::string("Signature initiale observée : ")+labels[option-1]};
+      return {std::string(labels[option-1])+" (signature observée)"};
+  - platform: template
+    name: "État du calcul de séchage"
+    entity_category: diagnostic
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"Bus inactif / bandeau éteint"};
+      if (id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>3000) return {"Données non reçues"};
+      if (id(cn6_program)!=0x2F) return {"Non caractérisé pour ce programme"};
+      const int ph=id(cn6_phase);
+      const bool ready=id(v19_thermal_a)>0 && id(v19_thermal_b)>0;
+      const char *state=nullptr;
+      if (ph==0x1D) state=ready?"Préchauffage – coefficients calculés":"Préchauffage – calcul en attente";
+      else if (ph==0x1E) state=id(v19_end_dry)==1?"Fin du séchage principal signalée":"Séchage principal";
+      else if (ph==0x1F) state="Refroidissement";
+      else if (ph==0x23 && ready) state="Cycle terminé";
+      if (!state) return {"Séchage non actif"};
+      if (!ready) return {std::string(state)};
+      char buf[128];
+      snprintf(buf,sizeof(buf),"%s | C : %u | K : %u",state,
+               unsigned(id(v19_thermal_a)),unsigned(id(v19_thermal_b)));
+      return {std::string(buf)};
+  - platform: template
+    name: "État de la capture UART"
+    entity_category: diagnostic
+    update_interval: 2s
+    lambda: |-
+      const uint32_t now=millis();
+      if (id(v22_fault_trace_seen) && uint32_t(now-id(v22_fault_trace_ms))>=60000)
+        id(v22_fault_trace_seen)=false;
+      if (!id(v22_capture_enabled)) {
+        if (id(v22_fault_trace_seen) && uint32_t(now-id(v22_fault_trace_ms))<8000)
+          return {"Automatique — anomalie à analyser"};
+        return {"Désactivée — veille automatique"};
+      }
+      const bool c2=id(v22_capture_cn2_ms) && uint32_t(now-id(v22_capture_cn2_ms))<=5000;
+      const bool c6=id(v22_capture_cn6_ms) && uint32_t(now-id(v22_capture_cn6_ms))<=5000;
+      if (c2 && c6) return {"Journaux émis CN2 + CN6"};
+      if (c2) return {"Journaux émis CN2 seulement"};
+      if (c6) return {"Journaux émis CN6 seulement"};
+      return {"Activée – aucun bloc récent"};
+  - platform: template
+    name: "Qualité de l’estimation électrique"
+    entity_category: diagnostic
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"Bus inactif / bandeau éteint"};
+      if (id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>3000) return {"Données non reçues"};
+      if (id(cn6_phase)==0x1D) {
+        if (id(cn6_program)!=0x2F) return {"Préchauffage – estimation secteur non validée"};
+        if (!id(v19_thermal_a) || !id(v19_thermal_b)) {
+          if (id(v19_auto_active) && id(v19_auto_valid)) return {"Préchauffage Coton – chauffe estimée indirectement par tension"};
+          return {"Préchauffage Coton – référence de tension non acquise"};
+        }
+        if (id(v19_auto_active) && id(v19_auto_valid)) return {"Préchauffage Coton après C/K – modèle validé sur captures"};
+      }
+      if (!id(v19_auto_active) || !id(v19_auto_valid)) return {"Estimation non disponible"};
+      if (id(cn6_program)==0x2F && id(cn6_phase)==0x1E) return {"Séchage principal – puissance estimée, énergie par compteur CN2"};
+      if (id(cn6_program)==0x2F || id(cn6_program)==0x05) return {"Estimation – modèle historique caractérisé par phase"};
+      if (id(cn6_program)==0x0F) {
+        const int ph=id(cn6_phase);
+        if ((ph>=0x02 && ph<=0x07) || ph==0x0D || (ph>=0x0F && ph<=0x12))
+          return {"Express 15 – modèle comparé au Shelly sur portions de cycle"};
+      }
+      return {"Estimation extrapolée – programme non calibré"};
+  - platform: template
+    name: "Dernier cycle confirmé - programme"
+    update_interval: 5s
+    lambda: |-
+      switch(id(v20_last_program)) {
+        case 0x01: return {"Lavage et séchage"};
+        case 0x03: return {"Couette"};
+        case 0x05: return {"Mixte"};
+        case 0x0A: return {"Laine"};
+        case 0x0F: return {"Express 15"};
+        case 0x13: return {"Délicat"};
+        case 0x14: return {"Bébé coton"};
+        case 0x1C: return {"Essorage"};
+        case 0x1D: return {"Séchage seul"};
+        case 0x27: return {"Rapide"};
+        case 0x2F: return {"Coton"};
+        case 0x30: return {"Synthétique"};
+        case 0x3E: return {"i-Refresh"};
+        case 0x43: return {"Coton 20"};
+        case 0xA4: return {"Eco 40-60"};
+      }
+      return {"Aucun cycle confirmé mémorisé"};
+  - platform: uptime
+    name: "Temps de fonctionnement lisible"
+    entity_category: diagnostic
+    update_interval: 5s
+    format:
+      days: "j"
+      hours: "h"
+      minutes: "min"
+      seconds: "s"
+      separator: " "
+      expand: true
+  - platform: template
+    name: "État machine"
+    id: haier_machine_state_text
+    update_interval: 1s
+    lambda: |-
+      switch (id(machine_state)) {
+        case 1: return {"Sous tension - bus actif"};
+        case 2: return {"Extinction en cours"};
+        case 3: return {"Éteinte (arrêt observé)"};
+        case 4: return {"Perte de communication inattendue"};
+        case 5: return {"Éteinte / veille (bus silencieux, présumée)"};
+        case 6: return {"Réception non décodable"};
+        default: return {"Initialisation / attente de trames"};
+      }
+  - platform: template
+    name: "Surveillance des communications"
+    entity_category: diagnostic
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state) == 3) return {"Normal - arrêt observé"};
+      if (id(machine_state) == 2) return {"Extinction en cours"};
+      if (id(machine_state) == 0) return {"Initialisation"};
+      switch (id(haier_watchdog_code)) {
+        case 1: return {"Dégradé - CN2 absent, CN6 actif"};
+        case 2: return {"Défaut - vérifier les bus"};
+        case 3: return {"Normal - veille présumée, bus silencieux"};
+        case 4: return {"Dégradé - CN6 absent pendant le cycle"};
+        default: return {"Normal - réception valide"};
+      }
+  - {platform: template, internal: true, name: CN2 - Dernier 03 00, id: cn2_raw_0300, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 05 00, id: cn2_raw_0500, entity_category: diagnostic, update_interval: never}
+  - platform: template
+    name: "Version du module Haier"
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: return {"2.2.0-rc34"};
+  - platform: template
+    name: "Sens de rotation demandé"
+    update_interval: 1s
+    lambda: |-
+      if (isnan(id(cn2_target).state)) return {"Non disponible"};
+      if (id(cn2_target).state > 0) return {"Positif"};
+      if (id(cn2_target).state < 0) return {"Négatif"};
+      return {"Arrêt demandé"};
+  - {platform: template, internal: true, name: CN2 - Dernier 01 00, id: cn2_raw_0100, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 02 00, id: cn2_raw_0200, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 81 80, id: cn2_raw_8180, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 81 88, id: cn2_raw_8188, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 81 90, id: cn2_raw_8190, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 81 98, id: cn2_raw_8198, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 81 B0, id: cn2_raw_81b0, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 82 A0, id: cn2_raw_82a0, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 82 B0, id: cn2_raw_82b0, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 82 B8, id: cn2_raw_82b8, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 83 90, id: cn2_raw_8390, entity_category: diagnostic, update_interval: never}
+  - {platform: template, internal: true, name: CN2 - Dernier 83 98, id: cn2_raw_8398, entity_category: diagnostic, update_interval: never}
+
+  - platform: template
+    internal: true
+    name: "CN6 - Dernière trame reconstituée"
+    id: cn6_raw_frame
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "Programme"
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return {"Aucun programme actif"};
+      if (id(cn6_kind) == 2 && uint32_t(millis() - id(cn6_last_frame_ms)) <= 5000) return {"Interruption (pause ou annulation)"};
+      if (id(cn6_kind) != 1 || uint32_t(millis() - id(cn6_last_long_ms)) > 5000)
+        return {id(machine_state)==4 ? "Perte de communication" : (id(machine_state)==1 ? "CN6 silencieux - donnée non reçue" : "En attente de trames")};
+      switch (id(cn6_program)) {
+        case 0x01: return {"Lavage et séchage"};
+        case 0x03: return {"Couette"};
+        case 0x05: return {"Mixte"};
+        case 0x0A: return {"Laine"};
+        case 0x0F: return {"Express 15"};
+        case 0x13: return {"Délicat"};
+        case 0x14: return {"Bébé coton"};
+        case 0x1C: return {"Essorage"};
+        case 0x1D: return {"Séchage seul"};
+        case 0x27: return {"Rapide"};
+        case 0x2F: return {"Coton"};
+        case 0x30: return {"Synthétique"};
+        case 0x3E: return {"i-Refresh"};
+        case 0x43: return {"Coton 20"};
+        case 0xA4: return {"Eco 40-60"};
+      }
+      char buf[32]; snprintf(buf, sizeof(buf), "Programme 0x%02X non validé", id(cn6_program));
+      return {std::string(buf)};
+  - platform: template
+    name: "Phase du cycle"
+    id: cn6_phase_text
+    update_interval: 1s
+    lambda: |-
+      if (id(machine_state) == 3 || id(machine_state) == 5) return {"À l’arrêt"};
+      if (id(cn6_kind) == 2 && uint32_t(millis() - id(cn6_last_frame_ms)) <= 5000) return {"Interruption (pause ou annulation)"};
+      if (id(cn6_kind) != 1 || uint32_t(millis() - id(cn6_last_long_ms)) > 5000)
+        return {id(machine_state)==4 ? "Perte de communication" : (id(machine_state)==1 ? "CN6 silencieux - donnée non reçue" : "En attente de trames")};
+      if (id(cn6_program)==0x2F) {
+        switch (id(cn6_phase)) {
+          case 0x02: return {"Pesée / répartition initiale"};
+          case 0x07: return {"Phase 07 - lavage probable"};
+          case 0x08: return {"Lavage - brassage"};
+          case 0x09: return {"Attente"};
+          case 0x0A: return {"Vidange / pulvérisation"};
+          case 0x0B: return {"Répartition"};
+          case 0x0C: return {"Essorage intermédiaire"};
+          case 0x0D: return {"Vidange"};
+          case 0x0E: return {"Remplissage"};
+          case 0x0F: return {"Rinçage"};
+          case 0x10: return {"Vidange"};
+          case 0x11: return {"Répartition"};
+          case 0x12: return {"Essorage intermédiaire"};
+          case 0x13: return {"Remplissage"};
+          case 0x14: return {"Rinçage"};
+          case 0x15: return {"Complément de rinçage"};
+          case 0x16: return {"Brassage"};
+          case 0x18: return {"Vidange"};
+          case 0x19: return {"Répartition"};
+          case 0x1A: return {"Essorage final"};
+          case 0x1B: return {"Après essorage"};
+          case 0x1D: return {"Préchauffage du séchage"};
+          case 0x1E: return {"Séchage principal"};
+          case 0x1F: return {"Refroidissement"};
+          case 0x22: return {"Fin de refroidissement"};
+          case 0x23: return {"Fin signalée"};
+        }
+        char tmp[40]; snprintf(tmp,sizeof(tmp),"Coton phase 0x%02X non validée",id(cn6_phase)); return {std::string(tmp)};
+      }
+      if (id(cn6_program)==0x1D && id(cn6_phase)==0) return {"Démarrage séchage seul"};
+      if (id(cn6_program)==0x05 && id(cn6_phase)==1) return {"Attente – fin différée (Mixte)"};
+      if (id(cn6_program)==0x3E && id(cn6_phase)==1) return {"Démarrage i-Refresh"};
+      if (id(cn6_program)==0x1C && id(cn6_phase)==1) return {"Démarrage essorage"};
+      if (id(cn6_program) == 0x05) {
+        switch (id(cn6_phase)) {
+          case 0x02: return {"Pesée et répartition initiale"};
+          case 0x03: return {"Remplissage initial"};
+          case 0x04: return {"Remplissage et brassage"};
+          case 0x05: return {"Lavage avec chauffage"};
+          case 0x06: return {"Répartition intermédiaire du lavage"};
+          case 0x07: return {"Lavage - régulation thermique / reprise de chauffe"};
+          case 0x08: return {"Vidange du lavage"};
+          case 0x09: return {"Répartition avant essorage intermédiaire"};
+          case 0x0A: return {"Essorage intermédiaire"};
+          case 0x0B: return {"Remplissage du premier rinçage"};
+          case 0x0C: return {"Premier rinçage - brassage et remplissage"};
+          case 0x0D: return {"Vidange du premier rinçage"};
+          case 0x0E: return {"Évaluation avant essorage intermédiaire"};
+          case 0x0F: return {"Essorage intermédiaire et fin du premier rinçage"};
+          case 0x10: return {"Remplissage du deuxième rinçage"};
+          case 0x11: return {"Deuxième rinçage - brassage et remplissage"};
+          case 0x12: return {"Brassage du deuxième rinçage"};
+          case 0x13: return {"Dernier rinçage - brassage"};
+          case 0x14: return {"Transition après rinçage"};
+          case 0x15: return {"Vidange finale"};
+          case 0x16: return {"Répartition avant essorage final"};
+          case 0x17: return {"Essorage final"};
+          case 0x18: return {"Temporisation après essorage"};
+          case 0x20: return {"Fin signalée"};
+        }
+        char buf[40]; snprintf(buf, sizeof(buf), "Phase Mixte inconnue (0x%02X)", id(cn6_phase));
+        return {std::string(buf)};
+      }
+      if (id(cn6_program) == 0x0F) {
+        switch (id(cn6_phase)) {
+          case 0x02: return {"Remplissage initial"};
+          case 0x03: return {"Lavage (phase 03)"};
+          case 0x04: return {"Lavage (phase 04)"};
+          case 0x05: return {"Vidange lavage"};
+          case 0x06: return {"Répartition intermédiaire"};
+          case 0x07: return {"Essorage intermédiaire"};
+          case 0x0D: return {"Remplissage rinçage"};
+          case 0x0F: return {"Brassage rinçage"};
+          case 0x10: return {"Vidange rinçage"};
+          case 0x11: return {"Répartition essorage final"};
+          case 0x12: return {"Essorage final"};
+          case 0x1A: return {"Fin signalée"};
+        }
+      }
+      char buf[32]; snprintf(buf, sizeof(buf), "Phase 0x%02X non validée", id(cn6_phase));
+      return {std::string(buf)};
+
+  - platform: template
+    name: "Verrouillage porte"
+    update_interval: 2s
+    lambda: |-
+      const uint32_t now=millis();
+      if (id(cn2_lock_seen) && uint32_t(now-id(cn2_lock_sample_ms))<=5000)
+        return {id(cn2_prev_lock)?"Verrouillée":"Déverrouillée"};
+      if (id(machine_state)==3 || id(machine_state)==5) return {"À l’arrêt – état non lu"};
+      if (id(cn2_lock_secondary_ms) && uint32_t(now-id(cn2_lock_secondary_ms))<=3000) {
+        if (id(cn2_lock_secondary)==9) return {"Verrouillée"};
+        if (id(cn2_lock_secondary)==10) return {"Déverrouillée"};
+      }
+      if (id(cn6_kind)==1 && uint32_t(now-id(cn6_last_long_ms))<=3000 && id(cn6_unlock_raw)==0x32)
+        return {"Déverrouillée"};
+      return {"Retour de verrouillage non reçu"};
+  - platform: template
+    name: "Réglages du programme"
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"Aucun programme actif"};
+      if (id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>5000) return {"Données non reçues"};
+      const int program=id(cn6_program);
+      const bool no_wash=(program==0x1C || program==0x1D || program==0x3E);
+      const bool fixed_temp=(program==0x01 || program==0xA4);
+      const bool wash_known=(program==0x01 || program==0x03 || program==0x05 || program==0x0A ||
+          program==0x0F || program==0x13 || program==0x14 || program==0x27 || program==0x2F ||
+          program==0x30 || program==0x43 || program==0xA4);
+      const bool initial=id(mech_session)==1 && id(stats_start_seen) &&
+          id(stats_program)==program && id(v19_initial_program)==program && id(v19_initial_temp)>=0;
+      const bool rinse_initial=id(mech_session)==1 && id(stats_start_seen) &&
+          id(stats_program)==program && id(stats_initial_rinses)>=0;
+      char buf[256], temp[80], rinse[80];
+      const int t=initial?id(v19_initial_temp):id(cn6_set_temp);
+      if (no_wash) snprintf(temp,sizeof(temp),"Lavage non applicable");
+      else if (fixed_temp) {
+        if (t==0) snprintf(temp,sizeof(temp),"Temp. interne : code 0 (non réglable)");
+        else snprintf(temp,sizeof(temp),"Temp. interne : %d °C (non réglable)",t);
+      } else if (t==0) snprintf(temp,sizeof(temp),"%s : sans chauffe",initial?"Consigne initiale observée":"Consigne CN6 actuelle");
+      else snprintf(temp,sizeof(temp),"%s : %d °C",initial?"Consigne initiale observée":"Consigne CN6 actuelle",t);
+      if (no_wash) rinse[0]='\0';
+      else if (rinse_initial) snprintf(rinse,sizeof(rinse)," / Rinçages initiaux : %d, restants : %d",int(id(stats_initial_rinses)),int(id(cn6_rinse_candidate)));
+      else snprintf(rinse,sizeof(rinse)," / %d rinçage(s) restant(s) (initial non lu)",int(id(cn6_rinse_candidate)));
+      snprintf(buf,sizeof(buf),"%s%s",temp,rinse);
+      if (wash_known && initial && id(v19_initial_wash)>0) {
+        size_t n=strlen(buf);
+        if (n<sizeof(buf)) snprintf(buf+n,sizeof(buf)-n," / Lavage initial : %d min",int(id(v19_initial_wash)));
+        if ((program==0x2F || program==0x05) && id(v20_after_weigh)>=0 && id(v20_after_wash)>=0) {
+          n=strlen(buf);
+          if (n<sizeof(buf)) snprintf(buf+n,sizeof(buf)-n," / Après pesée : %d min",int(id(v20_after_wash)));
+        }
+      } else if (wash_known && id(cn6_phase)>=2 && id(cn6_phase)<=4 && id(cn6_wash_duration_raw)>0) {
+        const size_t n=strlen(buf);
+        if (n<sizeof(buf)) snprintf(buf+n,sizeof(buf)-n," / Lavage transmis : %u min",unsigned(id(cn6_wash_duration_raw)));
+      }
+      if (program==0x05 && (id(cn6_phase)==1 || id(v110_delay_finished))) {
+        const size_t n=strlen(buf);
+        if (n<sizeof(buf)) snprintf(buf+n,sizeof(buf)-n," / attente ≥ %lu min (différé réglé non lu)",(unsigned long)(id(v110_delay_ms)/60000));
+      }
+      return {std::string(buf)};
+  - platform: template
+    name: "Pesée du linge"
+    update_interval: 5s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"À l’arrêt"};
+      if (id(machine_state)!=1 || id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>5000) return {"Données non reçues"};
+      if (id(cn6_program)!=0x2F && id(cn6_program)!=0x05) return {"Non caractérisée pour ce programme"};
+      const bool session=id(mech_session)==1 && id(stats_start_seen) &&
+          id(stats_program)==id(cn6_program) && id(v19_initial_program)==id(cn6_program);
+      const bool adjusted=session && id(v20_after_weigh)>=0 && id(v19_initial_duration)>0;
+      if (adjusted) {
+        char msg[170];
+        const int before=id(v19_initial_duration), after=id(v20_after_weigh);
+        const char *state=id(stats_weigh_a)>0?"Pesée effectuée":"Transition de pesée observée";
+        if (id(v19_initial_wash)>0 && id(v20_after_wash)>=0)
+          snprintf(msg,sizeof(msg),"%s – cycle prévu %d → %d min ; lavage %d → %d min",
+            state,before,after,int(id(v19_initial_wash)),int(id(v20_after_wash)));
+        else snprintf(msg,sizeof(msg),"%s – cycle prévu %d → %d min",state,before,after);
+        return {std::string(msg)};
+      }
+      if (id(mech_session)==1 && id(stats_program)==id(cn6_program) && id(stats_weigh_a)>0)
+        return {"Mesure de pesée observée – ajustement non lu"};
+      if (id(cn6_phase)==2) return {"Pesée / répartition en cours"};
+      return {"Pesée non observée"};
+  - platform: template
+    name: "Répartition du linge"
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"À l’arrêt"};
+      if (id(cn6_kind)!=1 || uint32_t(millis()-id(cn6_last_long_ms))>5000) return {"Données non reçues"};
+      const int ph=id(cn6_phase);
+      const bool cotton=id(cn6_program)==0x2F;
+      const bool mix=id(cn6_program)==0x05;
+      if (!cotton && !mix) return {"Non caractérisée pour ce programme"};
+      if (cotton && ph!=0x0B && ph!=0x11 && ph!=0x19 && ph!=0x0C && ph!=0x12 && ph!=0x1A) return {"Hors essorage / répartition"};
+      if (mix && ph!=0x09 && ph!=0x0A && ph!=0x0E && ph!=0x0F && ph!=0x16 && ph!=0x17) return {"Hors essorage / répartition"};
+      const int v=id(cn6_oob_last), seuil=id(cn6_balance_threshold);
+      if (v==9999 || v==65535 || v==0 || seuil<=0) return {"Mesure de balourd en attente"};
+      return {v<=seuil?"Balourd sous le seuil observé":"Balourd au-dessus du seuil observé"};
+  - platform: template
+    name: "État moteur"
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"Veille – surveillance inactive"};
+      const uint32_t now=millis();
+      if (id(rc5_motor_status_ms) && uint32_t(now-id(rc5_motor_status_ms))<=5000) {
+        if (id(rc5_motor_status)!=0) return {"Statut moteur inhabituel – code défaut non identifié"};
+        return {"Statut moteur CN2 normal — défauts constructeur distincts"};
+      }
+      if (id(cn6_kind)==1 && uint32_t(now-id(cn6_last_long_ms))<=5000) {
+        if (id(v110_cn6_motor_word)==0 || id(v110_cn6_motor_word)==0x0020)
+          return {"Retour CN6 habituel – diagnostic CN2 indisponible"};
+        return {"Retour CN6 inhabituel – défaut non confirmé"};
+      }
+      return {"Retour moteur non reçu"};
+  - platform: template
+    name: "Bilan essorage observé"
+    update_interval: 5s
+    lambda: |-
+      if (id(peak_final_target)<0 && id(mech_peak)==0) return {"Aucun essorage observé"};
+      char buf[180];
+      if (id(peak_final_target)<0) snprintf(buf,sizeof(buf),"Pic réel du cycle : %d tr/min ; demande finale non relevée", int(id(mech_peak)));
+      else snprintf(buf,sizeof(buf),"Consigne finale max. observée : %d ; pic réel du cycle : %d tr/min (réglage bandeau non lu)", int(id(peak_final_target)), int(id(mech_peak)));
+      return {std::string(buf)};
+  - platform: template
+    name: "Bilan du dernier cycle"
+    update_interval: 5s
+    lambda: |-
+      if (id(v20_last_program)<0) return {"Aucun cycle confirmé mémorisé"};
+      if (id(v20_last_duration_s)<0) return {"Fin confirmée – durée non mesurée"};
+      char buf[96]; const int m=id(v20_last_duration_s)/60;
+      snprintf(buf,sizeof(buf),"%d h %02d min – %s",m/60,m%60,id(v20_last_full)?"bilan complet":"bilan partiel");
+      return {std::string(buf)};
+  - platform: template
+    name: "Mesures de température"
+    entity_category: diagnostic
+    update_interval: 2s
+    lambda: |-
+      if (id(machine_state)==3 || id(machine_state)==5) return {"Non mesurées – machine à l’arrêt"};
+      if (id(cn6_kind)==1 && uint32_t(millis()-id(cn6_last_long_ms))<=5000) return {"Télémétrie CN6 reçue"};
+      if (id(cn2_water_adc_ms) && uint32_t(millis()-id(cn2_water_adc_ms))<=5000) return {"Repli CN2 – plages validées"};
+      return {"Pas de mesure récente"};
+
+switch:
+  - platform: template
+    name: "Capture UART CN2 et CN6"
+    id: v22_capture_switch
+    entity_category: diagnostic
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - logger.set_level: DEBUG
+      - logger.set_level:
+          tag: haier_cross
+          level: DEBUG
+      - logger.set_level:
+          tag: haier_cn6
+          level: DEBUG
+      - lambda: |-
+          id(v22_capture_cn2_ms)=0; id(v22_capture_cn6_ms)=0;
+          id(v22_capture_enabled)=true;
+          ESP_LOGI("haier_debug", "Capture ON - verifier les blocs CN2 ET CN6 dans le client");
+          if (!id(v32_last_epp_fault).empty())
+            ESP_LOGI("haier_anomaly", "Dernier E++ 0F5A non nul mémorisé : %s (historique brut)", id(v32_last_epp_fault).c_str());
+    turn_off_action:
+      - lambda: |-
+          id(v22_capture_enabled)=false;
+          id(v22_capture_cn2_ms)=0; id(v22_capture_cn6_ms)=0;
+          ESP_LOGI("haier_debug", "Capture OFF - supervision passive conservee");
+      - logger.set_level:
+          tag: haier_cross
+          level: INFO
+      - logger.set_level:
+          tag: haier_cn6
+          level: INFO
+      - logger.set_level: INFO
+button:
+  - platform: restart
+    name: "Redémarrer le module"
+    entity_category: diagnostic
