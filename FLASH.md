@@ -2,43 +2,118 @@
 
 [Accueil](README.md) · [Montage](MONTAGE.md) · [Protocoles](PROTOCOLES.md) · [Photos](photos/README.md)
 
-Modules testés : HEWRQU1 (Thermor Nagano, R8.63) et MK-QTWIFI-12 (H3F-320WSAAU1, V11). RTL8710BN, Flash 2 Mio. Procédures de première installation distinctes.
+RTL8710BN (AmebaZ), Flash 2 Mio.
+
+| Module | Appareil | Procédure |
+| --- | --- | --- |
+| HEWRQU1 | Module Thermor Nagano réutilisé pour le lave-linge | [Câblage et entrée ROM](#hewrqu1--câblage-et-entrée-rom) |
+| MK-QTWIFI-12 | Module d'origine du congélateur H3F-320WSAAU1 | [Câblage et entrée ROM](#mk-qtwifi-12--câblage-et-entrée-rom) |
+
+~~~mermaid
+flowchart TD
+  A[Module déposé et isolé] --> B[Brancher le banc de programmation]
+  B --> C[Entrer en mode ROM]
+  C --> D[Lire et comparer deux dumps complets]
+  D --> E{Sauvegardes identiques ?}
+  E -->|Non| F[Arrêt : aucun flash]
+  E -->|Oui| G[Compiler et identifier le firmware]
+  G --> H{Image et partitionnement vérifiés ?}
+  H -->|Non| F
+  H -->|Oui| I[Programmer puis vérifier par relecture]
+  I --> J[Tester ESPHome]
+  J --> K[Mises à jour OTA]
+~~~
 
 ## Banc de programmation
 
-[FT232RL](https://www.amazon.fr/dp/B07LH54QHM/ref=nosim?tag=haierlocal-21) (lien rémunéré par Amazon) en logique 3,3 V, alimentation 5 V indépendante sur VIN du module, fils courts, multimètre et résistance 1 kΩ pour le HEWRQU1. Le FT232RL supporte la liaison ROM à 1,5 Mbaud. Ne pas confondre alimentation VIN du module et logique du microcontrôleur.
+- [FT232RL](https://www.amazon.fr/dp/B07LH54QHM/ref=nosim?tag=haierlocal-21) réglé en logique **3,3 V** (lien rémunéré par Amazon ; compatible liaison ROM à 1,5 Mbaud).
+- Alimentation 5 V indépendante, fils courts, multimètre.
+- Résistance 1 kΩ pour l'entrée ROM du HEWRQU1.
 
 En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises.
 
-Déposer et isoler complètement le module de l'appareil secteur avant de le programmer. Ne pas connecter le PC à la carte machine alimentée, ne pas utiliser deux alimentations simultanément, vérifier les tensions et les points de test.
+> **Sécurité :** appareil débranché, module déposé et entièrement isolé de la carte machine. Aucun raccordement du PC à la carte machine alimentée. Une seule alimentation pour le module. Vérifier les tensions et le brochage avant tout branchement.
 
-| FT232RL / alimentation | HEWRQU1 | MK-QTWIFI-12 |
-| --- | --- | --- |
-| TXD (3,3 V) | PA29 / LOG_RX, 13 | PA29 / LOG_U_IN |
-| RXD (3,3 V) | PA30 / LOG_TX, 12 | PA30 / LOG_U_OUT |
-| GND | GND, 14 | GND |
-| Alimentation +5 V indépendante | VIN, 15 | VIN |
-| VCC FT232RL | Non raccordé | Non raccordé |
+## HEWRQU1 — câblage et entrée ROM
 
-LOG_UART : port de programmation ; journal de démarrage à 115200 bauds. PA29 réaffectée à CN2 en fonctionnement sur le lave-linge (`logger.baud_rate: 0`).
+Module bleu récupéré sur la climatisation Thermor Nagano. [Photos recto/verso](photos/README.md).
 
-## Mode téléchargement ROM
+### Câblage du banc
 
-### HEWRQU1
+~~~text
+  FT232RL (logique 3,3 V)                 HEWRQU1
+  ┌─────────────────────┐             ┌───────────────────────────┐
+  │ TXD                 ├────────────►│ LOG_RX / PA29 (13)        │
+  │ RXD                 ├◄────────────┤ LOG_TX / PA30 (12)        │
+  │ GND                 ├───────┬─────┤ GND (14)                  │
+  │ VCC : non raccordé  │       │     │                           │
+  └─────────────────────┘       │     │                           │
+                                │     │                           │
+  Alimentation 5 V              │     │                           │
+  ┌─────────────────────┐       │     │                           │
+  │ - / GND             ├───────┘     │                           │
+  │ +5 V                ├─────────────┤ VIN (15)                  │
+  └─────────────────────┘             └───────────────────────────┘
+~~~
 
-1. Couper le 5 V, débrancher l'USB du FT232RL.
-2. Mettre la résistance de 1 kΩ entre LOG_TX (PA30, broche 12) et GND.
-3. Rétablir le 5 V.
-4. Retirer le pont temporaire de 1 kΩ.
-5. Rebrancher l'USB du FT232RL et lancer la commande de programmation.
+Schéma de connexions, pas une vue physique des broches. Le port LOG_UART sert à la programmation (journal de démarrage à 115200 bauds). PA29 est réaffectée à CN2 dans le YAML du lave-linge (`logger.baud_rate: 0`).
 
-EN n'a pas permis l'entrée ROM lors des essais. Cette méthode par coupure d'alimentation correspond au principe de la documentation LibreTiny pour AmebaZ.
+### Pont temporaire de démarrage
 
-### MK-QTWIFI-12
+~~~text
+       HEWRQU1 — pont à ajouter uniquement au démarrage
 
-Module d’origine du congélateur : [identification et accès](MONTAGE.md#6-congélateur--remontage-du-module).
+          LOG_TX / PA30 (12) o────┐
+                                  │
+                                [ 1 kΩ ]   R1 temporaire
+                                  │
+                    GND (14) o────┘
 
-Le dossier V11 indique un pont temporaire au démarrage sur le point repéré LOG_U_IN / RX de programmation, ensuite retiré. Attention : cette désignation diffère du point TX2 / PA30 décrit dans la documentation officielle RTL8710BN. Le repérage mérite donc une vérification physique avant de reproduire le pont ; ne pas court-circuiter une sortie TX activement pilotée. Ne pas transposer ce repérage à un autre module. Le mode ROM se reconnaît aux NAK 0x15 émis par le chargeur. Voir la documentation LibreTiny pour le principe général de reset avec TX2 maintenu bas.
+       Retirer R1 avant de rebrancher l'USB du FT232RL.
+~~~
+
+| Étape | Alimentation 5 V | USB FT232RL | R1 (1 kΩ) |
+| --- | --- | --- | --- |
+| 1. Préparer | Coupée | Débranché | Absente |
+| 2. Poser R1 | Coupée | Débranché | En place |
+| 3. Démarrer en ROM | Mise sous tension | Débranché | En place |
+| 4. Retirer R1 | Maintenue | Débranché | Retirée |
+| 5. Programmer | Maintenue | Branché | Retirée |
+
+Cette séquence a fonctionné sur le HEWRQU1 ; le pont sur EN n'a pas permis d'entrer en ROM.
+
+## MK-QTWIFI-12 — câblage et entrée ROM
+
+Module vert d'origine du congélateur : [identification et accès](MONTAGE.md#6-congélateur--remontage-du-module), [photos recto/verso](photos/README.md).
+
+### Câblage du banc
+
+~~~text
+  FT232RL (logique 3,3 V)                 MK-QTWIFI-12
+  ┌─────────────────────┐             ┌───────────────────────────┐
+  │ TXD                 ├────────────►│ LOG_U_IN  / PA29          │
+  │ RXD                 ├◄────────────┤ LOG_U_OUT / PA30          │
+  │ GND                 ├───────┬─────┤ GND                       │
+  │ VCC : non raccordé  │       │     │                           │
+  └─────────────────────┘       │     │                           │
+                                │     │                           │
+  Alimentation 5 V              │     │                           │
+  ┌─────────────────────┐       │     │                           │
+  │ - / GND             ├───────┘     │                           │
+  │ +5 V                ├─────────────┤ VIN                       │
+  └─────────────────────┘             └───────────────────────────┘
+~~~
+
+Utiliser les pastilles LOG_UART, pas RXD1/TXD1 du connecteur de communication avec l'appareil.
+
+### Entrée ROM : repérage à vérifier
+
+| Source | Point de démarrage indiqué |
+| --- | --- |
+| Dossier V11 (essai historique) | LOG_U_IN / RX de programmation |
+| [Documentation LibreTiny RTL8710BN](https://docs.libretiny.eu/docs/platform/realtek-ambz/) | TX2 / PA30 maintenu bas au démarrage |
+
+Ces désignations divergent. Ne pas reproduire le pont du HEWRQU1 sans confirmer physiquement le point ROM sur ce module. Ne pas court-circuiter une sortie activement pilotée. Le mode ROM se reconnaît aux NAK `0x15` émis par le chargeur.
 
 ### Latence FTDI sous Windows
 
@@ -46,7 +121,21 @@ Gestionnaire de périphériques → Ports COM → USB Serial Port → Propriét�
 
 ## Double sauvegarde de la Flash
 
-Commandes Windows cmd.exe. Utiliser un dossier de travail vide et adapter le numéro COM. Ne jamais écraser une sauvegarde d'origine.
+Commandes Windows cmd.exe. Dossier de travail vide ; adapter le numéro COM.
+
+~~~text
+   Lecture ROM A ──► dump_A.bin ──┐
+                                  ├──► fc /b + SHA-256
+   Nouvelle entrée ROM            │           │
+   Lecture ROM B ──► dump_B.bin ──┘           ▼
+                                     2 fichiers de 2 Mio
+                                     strictement identiques
+                                              │
+                                              ▼
+                                     Sauvegarde hors ligne
+~~~
+
+Si la taille ou le contenu diffèrent, arrêter. Ne jamais écraser les sauvegardes d'origine.
 
 ### HEWRQU1 — ltchiptool 4.15.0
 
@@ -124,14 +213,41 @@ La méthode UF2 standard est issue de LibreTiny, non une transcription certifié
 
 ## Migration historique du MK-QTWIFI-12 : OTA1
 
-Sur le module examiné, la sauvegarde et l'analyse ont établi :
+Cartographie physique des zones identifiées sur le module examiné (2 Mio ; schéma non à l'échelle). Les blocs OTA indiquent les adresses de début, pas les tailles exactes des partitions.
 
-| Zone | Adresse physique |
-| --- | --- |
-| Secteur système de sélection OTA | 0x9000–0x9FFF |
-| Image OTA1 ESPHome | 0xB000 |
-| Image OTA2 Haier d'origine | 0x105000 |
-| Fin exclusive Flash | 0x200000 |
+~~~text
+  Adresse         Flash MK-QTWIFI-12
+  0x000000    ┌─────────────────────────────────────┐
+              │ Zone hors migration OTA1            │
+  0x009000    ├─────────────────────────────────────┤
+              │ Secteur système (4 Kio)             │
+              │ Sélection OTA : modification ciblée │
+  0x00A000    ├─────────────────────────────────────┤
+              │ Zone intermédiaire                  │
+  0x00B000    ├─────────────────────────────────────┤
+              │ OTA1                                │
+              │ Image ESPHome : écriture ciblée     │
+              │                                     │
+  0x105000    ├─────────────────────────────────────┤
+              │ OTA2                                │
+              │ Firmware Haier d'origine : conservé│
+              │                                     │
+              │                                     │
+  0x200000    └─────────────────────────────────────┘
+              Fin exclusive de la Flash
+~~~
+
+~~~mermaid
+flowchart TD
+  A[Dump original vérifié] --> B[Écriture de l'image OTA1 à 0xB000]
+  B --> C[Relire et comparer]
+  C --> D{Image correcte et OTA2 intacte ?}
+  D -->|Non| E[Arrêt]
+  D -->|Oui| F[Préparer le secteur système à partir du dump]
+  F --> G[Écrire le secteur à 0x9000]
+  G --> H[Relire la Flash et vérifier]
+  H --> I[Tester le démarrage ESPHome]
+~~~
 
 La procédure V11 préserve OTA2 et le reste du secteur système. Le premier binaire OTA1 était de 397312 octets. Les écritures ci-dessous sont **les commandes historiques documentées, pas une recette universelle**. Les images et helpers nécessaires ne sont pas fournis actuellement ; ne pas créer un secteur système en improvisant des adresses ou en recopiant les mots d'un autre dump. Valider le partitionnement, les empreintes des fichiers et la lecture intégrale avant chaque écriture. Si les préconditions diffèrent, arrêter.
 
