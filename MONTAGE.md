@@ -4,6 +4,12 @@
 
 Ce guide explique comment raccorder le module, le programmer séparément et vérifier la réception des informations dans Home Assistant. Il décrit le matériel réellement utilisé sur les deux appareils testés, ainsi que la démarche à suivre pour un autre modèle.
 
+## Avertissement et responsabilité
+
+Ce projet est personnel, indépendant de Haier et fourni en l'état, sans garantie de fonctionnement, de compatibilité ou d'absence de dommages. Toute reproduction, adaptation, installation ou utilisation s'effectue sous la responsabilité de la personne qui la réalise, à ses risques et périls.
+
+Dans les limites autorisées par la législation applicable, je décline toute responsabilité concernant les dommages matériels ou corporels, les pannes et les autres préjudices résultant de l'utilisation du code, des schémas ou de leur adaptation. Une modification peut également affecter la garantie constructeur. Il appartient à chacun de vérifier la compatibilité de son matériel, de respecter les consignes de sécurité et de faire appel à une personne qualifiée si nécessaire.
+
 ## Sommaire
 
 1. [Choisir son montage](#1-choisir-son-montage)
@@ -116,7 +122,7 @@ Pour le MK-QTWIFI-12, le câblage de programmation PA29/PA30 et l'alimentation V
 
 ## 5. Lave-linge : câblage complet
 
-Modèle testé : HWD100-B14979-FR, configuration SAV EAH0, version affichée 2603, carte bandeau 0021800238CA. Seuls CN2 et CN6 sont utilisés. Ne pas déplacer ni couper les liaisons d'origine de l'appareil au profit du module.
+Modèle testé : HWD100-B14979-FR (code produit `31011208`), configuration SAV EAH0, version affichée 2603. Carte électronique utilisée : `0021800238CA` (référence SAV `49129732`, module d'affichage selon le catalogue de pièces). Seuls CN2 et CN6 sont utilisés. Ne pas déplacer ni couper les liaisons d'origine de l'appareil au profit du module.
 
 ### 5.1 Schéma général en fonctionnement
 
