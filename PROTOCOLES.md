@@ -1,8 +1,8 @@
 # Protocoles Haier — notes de rétro-ingénierie
 
-[Retour au README](README.md) | [Lave-linge RC34](haier-lave-linge.yaml) | [Congélateur V13](haier-congelateur.yaml)
+[Accueil](README.md) · [Montage](MONTAGE.md) · [Flash](FLASH.md) · [Lave-linge RC34](haier-lave-linge.yaml) · [Congélateur V13](haier-congelateur.yaml)
 
-Périmètre : HWD100-B14979-FR (EAH0, version affichée 2603) et H3F-320WSAAU1 (profil BD_275W Europe). Ces notes décrivent les échanges des appareils testés, pas un protocole universel de tous les modèles Haier. Les offsets sont en base zéro ; les valeurs précédées de 0x et les trames sont en hexadécimal. BE16 = poids fort en premier ; LE16 = poids faible en premier. Les champs non publiés ou non confirmés sont explicitement distingués.
+**Périmètre :** HWD100-B14979-FR (EAH0, 2603) ; H3F-320WSAAU1 (BD_275W Europe). Offsets base zéro, trames hexadécimales ; BE16 = big-endian, LE16 = little-endian. Les champs non confirmés sont distingués des champs décodés.
 
 ## 1. Interfaces série
 
@@ -13,7 +13,7 @@ Périmètre : HWD100-B14979-FR (EAH0, version affichée 2603) et H3F-320WSAAU1 (
 | Lave-linge | CN7 | Non utilisé | Non analysé | Aucun échange | — |
 | Congélateur | Faisceau Wi-Fi d'origine | PA18 RX / PA23 TX | 9600, 8N1 | Bidirectionnelle | E++ 2.17, somme modulo 256 |
 
-Le 115200 bauds des logs du module n'est pas le débit du bus appareil. Voir le README pour le montage électrique. Les trames du lave-linge ci-dessous sont des observations, pas des commandes à envoyer. Aucun TX n'est implémenté pour ce modèle.
+[Interfaces électriques et câblage](MONTAGE.md). Les trames CN2/CN6 sont observées en RX uniquement.
 
 ## 2. Lave-linge — CN2
 
@@ -26,7 +26,7 @@ Le 115200 bauds des logs du module n'est pas le débit du bus appareil. Voir le 
 | Écriture observée | adresse, registre, longueur, données, CRC16 | 03 00 02 00 00 C0 E5 |
 | Accusé | adresse, CRC16 | 03 01 40 |
 
-Les réponses ne contiennent pas le registre : il faut associer la réponse à la requête précédente, vérifier l'adresse, la longueur et le CRC. Un bloc du logger UART peut commencer ou finir au milieu d'une trame. Ne pas traiter les blocs comme des frontières de messages.
+Associer chaque réponse à la requête précédente (adresse, longueur, CRC) : le registre est absent de la réponse. Les blocs UART du logger ne délimitent pas les trames.
 
 CRC-16/ARC : init 0x0000, polynôme réfléchi 0xA001, XOR final 0x0000. Contrairement à certaines implémentations utilisant ce CRC, le bus transmet le poids fort puis le poids faible. Exemple de vérification hors ligne :
 
@@ -162,7 +162,7 @@ Restent ouverts : durée exacte sélectionnée de fin différée, code défaut t
 
 ## 4. Congélateur — E++ 2.17
 
-Le module d'origine MK-QTWIFI-12 a été reflashé ; le contrôleur frigorifique est inchangé. Le logiciel émule la communication du module Wi-Fi d'origine. Le protocole est bidirectionnel, contrairement à CN6 du lave-linge testé.
+Émulation bidirectionnelle du module d’origine MK-QTWIFI-12 ; contrôleur frigorifique inchangé.
 
 ### Structure et contrôle d'intégrité
 
@@ -227,11 +227,13 @@ Lecture 4D01 toutes les 5 s ; TypeID à 10 s lors de l'identification ; interrog
 
 ## 5. Reproduction et références
 
-Les fichiers YAML constituent l'implémentation associée à ces notes. Les données proviennent des captures annotées de réglages réels, du recoupement entre bus, du manuel SAV, de la cartographie constructeur et de l'analyse des firmwares Renesas RL78 sous Ghidra (979/959 apparentés, pas 2603). Ne pas réutiliser les champs d'un modèle différent sans validation sur ses propres trames.
+Sources : captures annotées, recoupement CN2/CN6, documentation SAV, cartographie constructeur et décompilation Ghidra (RL78 979/959 apparentés ; firmware 2603 indisponible). Les YAML référencés ci-dessus constituent l’implémentation.
 
 - [ESPHome](https://github.com/esphome/esphome)
 - [LibreTiny](https://github.com/libretiny-eu/libretiny)
 - [ltchiptool](https://github.com/libretiny-eu/ltchiptool)
+- [HaierProtocol](https://github.com/paveldn/HaierProtocol)
+- [Haier Climate — ESPHome](https://esphome.io/components/climate/haier/)
 - [Uplus Reborn](https://github.com/Zuz666/uplus-reborn)
 - [Zee Refrigerator Local](https://github.com/realzeepro/zee-refrigerator-local)
 
