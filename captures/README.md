@@ -1,0 +1,61 @@
+# Exemples de trames et captures Home Assistant
+
+## Lave-linge HWD100-B14979-FR
+
+Extraits du journal ESPHome du 20/12/2026, programme Coton à 40 °C, plafond d’essorage réglé à 1 400 tr/min, sans séchage. Communications observées en écoute passive.
+
+### CN6 — 9 600 bauds, 8N1
+
+```text
+55 AA 3C 2F 1E 28 03 07 3D 19 48 2A 00 00 00 0F 0F 00 00 01 00 00 00 00 00 01 00 B0 00 D5 01 40 00 22 00 00 00 00 00 00 00 00 00 2D 00 82 00 2E 00 4B 00 E3 00 00 00 00 00 00 00 00
+```
+
+| Offset (base 0) | Octets | Interprétation |
+| --- | --- | --- |
+| 0–2 | 55 AA 3C | En-tête, trame de 60 octets |
+| 3 | 2F | Coton |
+| 5 | 28 | Consigne 40 °C |
+| 9 | 19 | Eau à 25 °C |
+| 26–27 | 00 B0 | Temps restant : 176 min |
+| 42–43 | 00 2D | Vitesse demandée : 45 tr/min |
+| 46–47 | 00 2E | Vitesse instantanée : 46 tr/min |
+
+Les mots numériques indiqués sont en big-endian. La vitesse demandée instantanément ne correspond pas au plafond d’essorage sélectionné. Aucun checksum CN6 n’est identifié à ce stade.
+
+### CN2 — 4 800 bauds, 8N1
+
+```text
+82 A0 03 29 98
+82 1A 00 CC EA 09
+81 80 08 2E 30
+81 00 27 00 30 00 2D 00 29 87 2A
+```
+
+| Transaction | Interprétation |
+| --- | --- |
+| 82 A0 / réponse 82 1A | Hublot verrouillé |
+| 81 80 / réponse 81 00 27 ... | Vitesse réelle du tambour : 39 tr/min |
+
+Le CRC-16/ARC (initialisation 0, polynôme réfléchi 0xA001) des quatre trames a été vérifié ; CRC transmis octet fort puis octet faible.
+
+## Congélateur H3F-320WSAAU1 — E++
+
+Exemple documenté de requête de lecture d’état **en clair** (format de référence, non présenté comme une capture de session active) :
+
+```text
+FF FF 0A 00 00 00 00 00 00 01 4D 01 59
+```
+
+Préambule FF FF ; longueur 0A ; flags 00 ; type 01 ; données 4D 01 ; checksum additif 59. Lors d’une session active, le logiciel utilise le flag 80 et le XOR prévu par le protocole. Exemple de donnée réellement observée dans le rapport détaillé : sonde de dégivrage 86 00 (little-endian), 134 / 10 − 38 = −24,6 °C.
+
+## Home Assistant — lave-linge
+
+Captures de la version de développement, machine à l’arrêt. Les intitulés et les numéros de version peuvent différer du YAML publié ; les mesures non disponibles restent inconnues.
+
+![Informations et capteurs](home-assistant-lave-linge-01.webp)
+
+![Suivi de cycle et énergie](home-assistant-lave-linge-02.webp)
+
+![Programme, hydraulique et moteur](home-assistant-lave-linge-03.webp)
+
+![Diagnostic](home-assistant-lave-linge-04.webp)
