@@ -75,7 +75,9 @@ Voir le [guide de programmation](FLASH.md) pour le montage.
 
 - ESPHome / LibreTiny 1.14.0.
 - Cible : `generic-rtl8710bn-2mb-788k`.
-- Fork LibreTiny fonctionnel utilisé sur les deux appareils : `/config/libretiny-haier-v121` (non publié à ce stade).
+- Fork LibreTiny de référence : [AllstarGER/libretiny — commit db96cd9](https://github.com/AllstarGER/libretiny/tree/db96cd9d3af823f7f6c15f0cb68ed981287576f6), utilisé dans la configuration historique du congélateur.
+- Corrections UART étudiées : [PR #429](https://github.com/libretiny-eu/libretiny/pull/429) et [PR #432](https://github.com/libretiny-eu/libretiny/pull/432).
+- Version locale effectivement utilisée sur les deux appareils : `/config/libretiny-haier-v121`. La correspondance exacte avec le commit public (et les éventuelles modifications locales) reste à vérifier avant de remplacer la source des YAML. Voir [FLASH.md](FLASH.md#compilation-et-image-esphome).
 - Configuration réseau et API : [secrets.example.yaml](secrets.example.yaml).
 - Procédure de flash initial et sauvegarde des firmwares : [FLASH.md](FLASH.md). Les fichiers intermédiaires historiques du flash du congélateur restent à publier.
 
