@@ -107,3 +107,9 @@ Les cartes peuvent être référencées au secteur, y compris via leur masse log
 Ce projet est personnel, indépendant de Haier et fourni en l'état, sans garantie de fonctionnement, de compatibilité ou d'absence de dommages. Toute reproduction, adaptation, installation ou utilisation s'effectue sous la responsabilité de la personne qui la réalise, à ses risques et périls.
 
 Dans les limites autorisées par la législation applicable, je décline toute responsabilité concernant les dommages matériels ou corporels, les pannes et les autres préjudices résultant de l'utilisation du code, des schémas ou de leur adaptation. Une modification peut également affecter la garantie constructeur. Il appartient à chacun de vérifier la compatibilité de son matériel, de respecter les consignes de sécurité et de faire appel à une personne qualifiée si nécessaire.
+
+## Licence
+
+Copyright © 2026 Quentin90000.
+
+Le code et la documentation originaux de Haier Local ESPHome sont publiés sous [GNU General Public License v3.0 (GPL-3.0)](LICENSE). Les composants et ressources de tiers restent soumis à leurs licences et droits respectifs. Le projet est fourni sans garantie ; voir les précautions ci-dessus.
