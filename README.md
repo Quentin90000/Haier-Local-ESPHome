@@ -4,6 +4,8 @@ Connecter un appareil Haier à Home Assistant sans passer par le cloud, qu'il so
 
 **Pour commencer : [guide de montage pas à pas avec schémas, câblage et mise en service](MONTAGE.md).**
 
+**[Photos des cartes et modules Wi-Fi (recto-verso)](photos/README.md)**
+
 ## Avertissement et responsabilité
 
 Ce projet est personnel, indépendant de Haier et fourni en l'état, sans garantie de fonctionnement, de compatibilité ou d'absence de dommages. Toute reproduction, adaptation, installation ou utilisation s'effectue sous la responsabilité de la personne qui la réalise, à ses risques et périls.
@@ -38,7 +40,7 @@ Le principe est de conserver la carte de commande et les sécurités d'origine. 
 
 La machine n'était pas connectée à l'origine. J'ai réutilisé le module Wi-Fi HEWRQU1 qui traînait dans un tiroir depuis le passage de ma climatisation Thermor Nagano en local avec un ESP8266. Le HEWRQU1 est équipé d'un RTL8710BN (Flash 2 Mio), dispose de deux UART et accepte une alimentation 5 V sur VIN. Le retour d'expérience du congélateur Haier m'a également servi pour ce projet.
 
-- Carte électronique utilisée pour le projet : `0021800238CA` (référence SAV `49129732`, désignée comme module d'affichage dans le catalogue de pièces).
+- Carte électronique utilisée pour le projet : `0021800238CA` (référence SAV `49129732`, désignée comme module d'affichage dans le catalogue de pièces). Marquages relevés : `V98538`, `HZN V13783`, `VER E`. [Photos de la carte](photos/README.md#carte-de-commande-du-lave-linge-hwd100-b14979-fr).
 - Code produit de l'appareil : `31011208`.
 - Configuration SAV : EAH0.
 - Version affichée dans le menu SAV : 2603.
@@ -147,7 +149,7 @@ Si vous adaptez le projet à un autre appareil, n'hésitez pas à partager sa r�
 
 ## État du projet
 
-Il reste à finaliser le décodage de la durée exacte de fin différée, du transport des codes défaut constructeur, de certains niveaux de séchage hors Coton et des options taches sur Mixte/Synthétique. Je souhaite terminer la partie lecture avant de développer le pilotage du lave-linge. Le montage sur breadboard est provisoire : montage définitif, boîtier imprimé en 3D, photos et présentation des entités Home Assistant sont encore à faire.
+Il reste à finaliser le décodage de la durée exacte de fin différée, du transport des codes défaut constructeur, de certains niveaux de séchage hors Coton et des options taches sur Mixte/Synthétique. Je souhaite terminer la partie lecture avant de développer le pilotage du lave-linge. Le montage sur breadboard est provisoire : montage définitif, boîtier imprimé en 3D, photos du câblage définitif et présentation des entités Home Assistant sont encore à faire.
 
 L'objectif est de libérer mon Shelly 3EM pour le suivi de ma production photovoltaïque et, à terme, de lancer les cycles lorsque la production solaire est importante.
 
