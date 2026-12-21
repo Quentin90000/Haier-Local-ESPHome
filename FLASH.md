@@ -18,7 +18,7 @@ Déposer et isoler complètement le module de l'appareil secteur avant de le pro
 | Alimentation +5 V indépendante | VIN, 15 | VIN |
 | VCC FT232RL | Non raccordé | Non raccordé |
 
-LOG_UART : programmation et démarrage à 115200 bauds. PA29 réaffectée à CN2 en fonctionnement sur le lave-linge (`logger.baud_rate: 0`).
+LOG_UART : port de programmation ; journal de démarrage à 115200 bauds. PA29 réaffectée à CN2 en fonctionnement sur le lave-linge (`logger.baud_rate: 0`).
 
 ## Mode téléchargement ROM
 
