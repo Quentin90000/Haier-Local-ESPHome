@@ -106,14 +106,31 @@ Module vert d'origine du congélateur : [identification et accès](MONTAGE.md#6-
 
 Utiliser les pastilles LOG_UART, pas RXD1/TXD1 du connecteur de communication avec l'appareil.
 
-### Entrée ROM : repérage à vérifier
+### Entrée ROM : pont temporaire sur LOG_U_IN
 
-| Source | Point de démarrage indiqué |
-| --- | --- |
-| Dossier V11 (essai historique) | LOG_U_IN / RX de programmation |
-| [Documentation LibreTiny RTL8710BN](https://docs.libretiny.eu/docs/platform/realtek-ambz/) | TX2 / PA30 maintenu bas au démarrage |
+Procédure utilisée lors des lectures du module vert le 11/12/2026 (dossier RE V11, § 2 et annexe A). Contrairement au HEWRQU1, le port série est ouvert **avant** la mise sous tension du module.
 
-Ces désignations divergent. Ne pas reproduire le pont du HEWRQU1 sans confirmer physiquement le point ROM sur ce module. Ne pas court-circuiter une sortie activement pilotée. Le mode ROM se reconnaît aux NAK `0x15` émis par le chargeur.
+~~~text
+       MK-QTWIFI-12 — pont de démarrage relevé dans V11
+
+       LOG_U_IN / PA29 (RX) o────┐
+                                 │  Pont temporaire
+                        GND o────┘
+
+       Ne pas confondre LOG_U_IN et RXD1 du faisceau.
+~~~
+
+| Étape | Alimentation 5 V | Port série FT232RL | Pont LOG_U_IN / GND |
+| --- | --- | --- | --- |
+| 1. Préparer | Coupée | Ouvert par le lecteur | Absent |
+| 2. Poser le pont | Coupée | Ouvert | En place |
+| 3. Entrer en ROM | Mise sous tension | Ouvert | En place |
+| 4. Retirer le pont | Maintenue | Ouvert | Retiré |
+| 5. Lire la Flash | Maintenue | Ouvert | Retiré |
+
+Le lecteur détecte les NAK `0x15` à l'entrée ROM. Les deux acquisitions historiques ont ensuite été réalisées à 460800 et 230400 bauds.
+
+**Précaution électrique :** le dossier V11 ne précise pas la protection de la sortie TXD du FT232RL pendant le pont. Ne pas mettre directement à la masse une sortie qui impose un niveau haut ; isoler TXD de LOG_U_IN durant le pont si nécessaire, puis rétablir la liaison après son retrait. Cette précaution de câblage n'est pas une nouvelle séquence testée. Le repère LOG_U_IN ci-dessus est celui de l'essai V11, et non le TX2 / PA30 de la procédure générique LibreTiny. Ne pas intervertir les deux méthodes.
 
 ### Latence FTDI sous Windows
 
