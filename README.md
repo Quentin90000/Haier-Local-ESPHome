@@ -50,7 +50,7 @@ Certaines options sont décodées par signatures temporelles. L'énergie est est
 
 ## H3F-320WSAAU1 — congélateur
 
-La version publique 1.0.0 reprend la V13 de développement : mêmes échanges E++, commandes et surveillance, avec des entités de diagnostic simplifiées.
+La version publique 1.0.0 reprend la V13.1.1 de développement : mêmes échanges E++, commandes et surveillance, avec des entités de diagnostic simplifiées.
 
 Module d'origine MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Accessible sous le cache de la charnière supérieure (deux vis cruciformes). Seul son firmware a été remplacé. Faisceau, antenne et carte frigorifique conservés.
 
