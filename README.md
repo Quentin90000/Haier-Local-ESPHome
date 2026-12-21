@@ -62,6 +62,15 @@ Module d'origine MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6
 
 Températures des sondes, consigne, modes Eco, S.Frz et Fresher Zone, porte, fréquence du compresseur, niveau du ventilateur, alarmes et surveillance des communications. La régulation du compresseur reste assurée par le contrôleur d'origine.
 
+## Matériel de programmation
+
+- Adaptateur USB-TTL FT232RL utilisé pour la sauvegarde et le flash des modules RTL8710BN : [référence sur Amazon](https://www.amazon.fr/dp/B07LH54QHM/ref=nosim?tag=haierlocal-21) (lien rémunéré par Amazon).
+- Résistance 1 kΩ et fils de raccordement pour le banc de programmation du HEWRQU1.
+
+En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises.
+
+Voir le [guide de programmation](FLASH.md) pour le montage.
+
 ## Compilation et installation
 
 - ESPHome / LibreTiny 1.14.0.
