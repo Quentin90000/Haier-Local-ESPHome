@@ -7,7 +7,7 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 | Modèle | Module Wi-Fi | Interface | Fonctionnement | Configuration |
 | --- | --- | --- | --- | --- |
 | HWD100-B14979-FR | HEWRQU1 (récupération Thermor Nagano) | CN2 / CN6 | Écoute passive | [2.2.0-rc34](haier-lave-linge.yaml) |
-| H3F-320WSAAU1 | MK-QTWIFI-12 d'origine | Haier E++ 2.17 | Lecture / commande | [13.0.0](haier-congelateur.yaml) |
+| H3F-320WSAAU1 | MK-QTWIFI-12 d'origine | Haier E++ 2.17 | Lecture / commande | [1.0.0](haier-congelateur.yaml) |
 
 ## Documentation
 
@@ -15,6 +15,7 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 - [Protocoles](PROTOCOLES.md) : structure des trames, registres, offsets, conversions et exemples.
 - [Programmation des modules](FLASH.md) : accès ROM, sauvegarde, flash.
 - [Photographies des cartes](photos/README.md).
+- [Exemples de trames et captures Home Assistant](captures/README.md).
 
 ## HWD100-B14979-FR — lave-linge séchant
 
@@ -48,6 +49,8 @@ Aucune émission série vers le lave-linge. Le logger UART est désactivé (`bau
 Certaines options sont décodées par signatures temporelles. L'énergie est estimée, et non mesurée directement.
 
 ## H3F-320WSAAU1 — congélateur
+
+La version publique 1.0.0 reprend la V13 de développement : mêmes échanges E++, commandes et surveillance, avec des entités de diagnostic simplifiées.
 
 Module d'origine MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Accessible sous le cache de la charnière supérieure (deux vis cruciformes). Seul son firmware a été remplacé. Faisceau, antenne et carte frigorifique conservés.
 
