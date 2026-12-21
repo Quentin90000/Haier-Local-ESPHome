@@ -36,7 +36,7 @@ EN n'a pas permis l'entrée ROM lors des essais. Cette méthode par coupure d'al
 
 ### MK-QTWIFI-12
 
-Seul le module Wi-Fi d'origine du congélateur a été flashé ; conserver la carte principale, le faisceau et l'antenne (sous le capot de la charnière supérieure).
+Seul le module Wi-Fi d'origine du congélateur a été flashé. Sur ce modèle, il est accessible sous le cache de la charnière supérieure, démontable avec deux vis cruciformes. Conserver la carte principale, le faisceau et l'antenne d'origine.
 
 Le dossier V11 indique un pont temporaire au démarrage sur le point repéré LOG_U_IN / RX de programmation, ensuite retiré. Attention : cette désignation diffère du point TX2 / PA30 décrit dans la documentation officielle RTL8710BN. Le repérage mérite donc une vérification physique avant de reproduire le pont ; ne pas court-circuiter une sortie TX activement pilotée. Ne pas transposer ce repérage à un autre module. Le mode ROM se reconnaît aux NAK 0x15 émis par le chargeur. Voir la documentation LibreTiny pour le principe général de reset avec TX2 maintenu bas.
 
@@ -100,7 +100,7 @@ En cas de lecture instable, vérifier la latence FTDI et l'alimentation. Le lect
 
 ## Compilation et image ESPHome
 
-Le YAML utilise la cible generic-rtl8710bn-2mb-788k, framework LibreTiny 1.14.0. Le fork local actuellement référencé par les deux YAML est /config/libretiny-haier-v121 (non publié, compilation complète à vérifier). Le dossier V11 documente un précédent point de départ : [AllstarGER/libretiny, commit db96cd9](https://github.com/AllstarGER/libretiny/tree/db96cd9d3af823f7f6c15f0cb68ed981287576f6). Ce point de départ n'est pas garanti identique au fork local actuel ; ne pas remplacer celui-ci à l'aveugle.
+Le YAML utilise la cible generic-rtl8710bn-2mb-788k, framework LibreTiny 1.14.0. Le fork local fonctionnel que j’utilise sur mes appareils est référencé par les deux YAML sous /config/libretiny-haier-v121. Il reste à publier pour permettre aux autres utilisateurs de reproduire la compilation. Le dossier V11 documente un précédent point de départ : [AllstarGER/libretiny, commit db96cd9](https://github.com/AllstarGER/libretiny/tree/db96cd9d3af823f7f6c15f0cb68ed981287576f6). Ce point de départ n'est pas garanti identique au fork local actuel ; ne pas remplacer celui-ci à l'aveugle.
 
 Dans l'environnement ESPHome où le framework exact est installé, renseigner secrets.yaml localement puis valider et compiler le fichier de l'appareil :
 
