@@ -115,7 +115,7 @@ Voir [FLASH.md](FLASH.md) pour les commandes, les versions de ltchiptool et la s
 
 MK-QTWIFI-12 : l’entrée ROM diffère du HEWRQU1 (écart entre le repérage V11 et TX2 dans LibreTiny). Voir [FLASH.md](FLASH.md).
 
-**Prérequis de compilation :** fork LibreTiny 1.14.0 fonctionnel, chemin `/config/libretiny-haier-v121`, non publié à ce stade. Les images et helpers OTA1 historiques du congélateur ne sont pas fournis.
+**Prérequis de compilation :** LibreTiny 1.14.0 avec le correctif UART publié dans le dépôt. Voir [FLASH.md](FLASH.md) pour récupérer et préparer le framework exact. Les images et helpers OTA1 historiques du congélateur ne sont pas fournis.
 
 ## 5. Lave-linge : câblage complet
 
@@ -126,6 +126,8 @@ Marquages de la carte : `V98538`, `HZN V13783`, `VER E`. Photos prises avant le 
 | Côté composants et connecteurs | Côté sélecteur et étiquette |
 | --- | --- |
 | <img src="photos/carte-0021800238CA-recto.webp" width="320" alt="Carte 0021800238CA côté composants"> | <img src="photos/carte-0021800238CA-verso.jpg" width="320" alt="Carte 0021800238CA côté sélecteur"> |
+
+**[Photos annotées : points de raccordement CN2, CN6 et CN7](photos/README.md#repérage-des-points-de-raccordement)**
 
 ### 5.1 Schéma général en fonctionnement
 
@@ -251,7 +253,7 @@ Créer une clé API distincte pour chaque module, par exemple avec Python sur vo
 python -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
 ~~~
 
-Ne jamais publier secrets.yaml, les dumps d'origine ou les journaux contenant des identifiants. Pour le RTL8710BN, installer le fork exact utilisé par le projet avant compilation ; le chemin framework.source dans les YAML doit pointer vers sa vraie localisation. Ce fork fonctionne chez moi mais reste à publier. Si vous utilisez un ESP32, vous devez adapter la plateforme, la carte, les GPIO et vérifier la compilation ; le YAML n'est pas directement flashable sur un ESP32.
+Ne jamais publier secrets.yaml, les dumps d'origine ou les journaux contenant des identifiants. Pour le RTL8710BN, installer le fork exact utilisé par le projet avant compilation ; le chemin framework.source dans les YAML doit pointer vers sa vraie localisation. Voir [FLASH.md](FLASH.md) pour la base et le correctif UART utilisés. Si vous utilisez un ESP32, vous devez adapter la plateforme, la carte, les GPIO et vérifier la compilation ; le YAML n'est pas directement flashable sur un ESP32.
 
 ### 7.2 Paramétrage des UART
 
@@ -310,7 +312,7 @@ Pour une contribution : modèle, carte, module, photos, débit, captures brutes 
 | --- | --- |
 | Impossible de lire la Flash sur banc | Port COM, logique FT232RL 3,3 V, liaison TX vers RX, masse, alimentation de banc, entrée ROM ; latence FTDI 2 ms pour le MK-QTWIFI-12. |
 | Deux dumps différents | Arrêter avant toute écriture. Vérifier les raccordements et refaire des sauvegardes indépendantes sur banc. |
-| ESPHome ne compile pas le YAML | Vérifier le framework exact, la cible, le chemin du fork et les clés secrets ; le fork local n'est pas encore distribué. |
+| ESPHome ne compile pas le YAML | Vérifier le framework exact, la cible, le chemin du fork et les clés secrets ; voir la procédure de compilation dans FLASH.md. |
 | Module absent du réseau | Vérifier la configuration Wi-Fi sur banc et le démarrage du module, sans le relier à l'appareil alimenté. |
 | Wi-Fi fonctionne, mais aucune trame lave-linge | Vérifier que le bandeau est allumé, le mode capture, les vitesses 4800/9600 et le raccordement réception seul. Si une correction physique est nécessaire, remettre hors tension d'abord. |
 | Trames illisibles / CRC invalides | Vérifier débit, format, inversion et adéquation électrique par une personne compétente ; ne pas augmenter la tension ou supprimer un diviseur au hasard. |
