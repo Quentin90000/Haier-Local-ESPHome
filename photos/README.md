@@ -38,7 +38,7 @@ Module bleu, RTL8710BN. Le verso montre les marquages RXD, TXD, VIN, GND, LOG_RX
 
 ## MK-QTWIFI-12 — module d’origine du congélateur
 
-Module vert, RTL8710BN, sérigraphie HAIER_UPlug_8710BN 6V1. Le connecteur est repéré VIN, GND, RXD1 et TXD1.
+Module vert, RTL8710BN, sérigraphie HAIER_UPlug_8710BN 6V1. Antenne Wi-Fi intégrée au PCB, sans câble d’antenne externe. Le connecteur est repéré VIN, GND, RXD1 et TXD1.
 
 | Recto | Verso |
 | --- | --- |
