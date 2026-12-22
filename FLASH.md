@@ -2,7 +2,7 @@
 
 [Accueil](README.md) · [Montage](MONTAGE.md) · [Protocoles](PROTOCOLES.md) · [Photos](photos/README.md)
 
-RTL8710BN (AmebaZ), Flash 2 Mio.
+Les deux modules utilisent un RTL8710BN (AmebaZ) avec 2 Mio de mémoire Flash. Leur procédure de démarrage en mode téléchargement est différente.
 
 | Module | Appareil | Procédure |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ Module bleu récupéré sur la climatisation Thermor Nagano. [Photos recto/verso
   └─────────────────────┘             └───────────────────────────┘
 ~~~
 
-Schéma de connexions, pas une vue physique des broches. Le port LOG_UART sert à la programmation (journal de démarrage à 115200 bauds). PA29 est réaffectée à CN2 dans le YAML du lave-linge (`logger.baud_rate: 0`).
+Le port LOG_UART sert à programmer le module et à lire son journal de démarrage (115200 bauds). Dans le YAML du lave-linge, je désactive le logger série (`logger.baud_rate: 0`) pour utiliser PA29 en réception sur CN2. Pour localiser les broches, se référer aux photos du module.
 
 ### Pont temporaire de démarrage
 
@@ -80,7 +80,7 @@ Schéma de connexions, pas une vue physique des broches. Le port LOG_UART sert �
 | 4. Retirer R1 | Maintenue | Débranché | Retirée |
 | 5. Programmer | Maintenue | Branché | Retirée |
 
-Cette séquence a fonctionné sur le HEWRQU1 ; le pont sur EN n'a pas permis d'entrer en ROM.
+Cette méthode a fonctionné sur mon HEWRQU1. J’avais également essayé un pont sur EN, sans réussir à entrer en mode téléchargement.
 
 ## MK-QTWIFI-12 — câblage et entrée ROM
 
@@ -104,7 +104,7 @@ Module vert d'origine du congélateur : [identification et accès](MONTAGE.md#6-
   └─────────────────────┘             └───────────────────────────┘
 ~~~
 
-Utiliser les pastilles LOG_UART, pas RXD1/TXD1 du connecteur de communication avec l'appareil.
+Pour programmer le module, utiliser les pastilles LOG_UART. Les broches RXD1 et TXD1 du connecteur d’origine servent à communiquer avec le congélateur.
 
 ### Entrée ROM : pont temporaire sur LOG_U_IN
 
@@ -128,7 +128,7 @@ Procédure utilisée lors des lectures du module vert le 11/12/2026 (dossier RE 
 | 4. Retirer le pont | Maintenue | Ouvert | Retiré |
 | 5. Lire la Flash | Maintenue | Ouvert | Retiré |
 
-Le lecteur détecte les NAK `0x15` à l'entrée ROM. Les deux acquisitions historiques ont ensuite été réalisées à 460800 et 230400 bauds.
+En mode téléchargement, le lecteur détecte les octets NAK `0x15`. J’ai ensuite effectué deux lectures à des débits différents : 460800 et 230400 bauds.
 
 **Précaution électrique :** le dossier V11 ne précise pas la protection de la sortie TXD du FT232RL pendant le pont. Ne pas mettre directement à la masse une sortie qui impose un niveau haut ; isoler TXD de LOG_U_IN durant le pont si nécessaire, puis rétablir la liaison après son retrait. Cette précaution de câblage n'est pas une nouvelle séquence testée. Le repère LOG_U_IN ci-dessus est celui de l'essai V11, et non le TX2 / PA30 de la procédure générique LibreTiny. Ne pas intervertir les deux méthodes.
 
@@ -138,7 +138,7 @@ Gestionnaire de périphériques → Ports COM → USB Serial Port → Propriét�
 
 ## Double sauvegarde de la Flash
 
-Commandes Windows cmd.exe. Dossier de travail vide ; adapter le numéro COM.
+Les commandes suivantes sont à lancer dans l’invite de commandes Windows (cmd.exe), depuis un dossier vide réservé aux sauvegardes. Remplacer le numéro COM par celui de votre adaptateur FT232RL.
 
 ~~~text
    Lecture ROM A ──► dump_A.bin ──┐
@@ -152,7 +152,7 @@ Commandes Windows cmd.exe. Dossier de travail vide ; adapter le numéro COM.
                                      Sauvegarde hors ligne
 ~~~
 
-Si la taille ou le contenu diffèrent, arrêter. Ne jamais écraser les sauvegardes d'origine.
+Les deux sauvegardes doivent avoir la même taille et le même contenu. Si ce n’est pas le cas, ne rien flasher et reprendre les lectures. Conserver les sauvegardes d’origine.
 
 ### HEWRQU1 — ltchiptool 4.15.0
 
@@ -168,7 +168,7 @@ set "HAIER_COM=COM7"
 .venv\Scripts\python.exe -m ltchiptool flash read -d %HAIER_COM% ambz dump_A.bin
 ~~~
 
-Repasser en mode ROM pour une seconde lecture indépendante :
+Repasser en mode téléchargement avant de lancer une seconde lecture indépendante :
 
 ~~~bat
 .venv\Scripts\python.exe -m ltchiptool flash read -d %HAIER_COM% ambz dump_B.bin
@@ -192,7 +192,7 @@ set "HAIER_COM=COM7"
 .venv\Scripts\python.exe -m ltchiptool -v flash read ambz dump_A.bin -d %HAIER_COM%
 ~~~
 
-Nouvelle entrée ROM indépendante, puis :
+Repasser en mode téléchargement, puis lancer la seconde lecture :
 
 ~~~bat
 .venv\Scripts\python.exe -m ltchiptool -v flash read ambz dump_B.bin -d %HAIER_COM%
@@ -228,7 +228,7 @@ git describe --tags --always --dirty
 
 Si le dossier existe déjà, vérifier son commit et ses modifications avant toute intervention ; ne pas appliquer deux fois le correctif. Adapter le chemin `source` des YAML si nécessaire. Cette procédure reproduit la source utilisée sur mon installation, mais une compilation indépendante à partir du dépôt public reste à tester.
 
-Dans l'environnement ESPHome où le framework exact est installé, renseigner secrets.yaml localement puis valider et compiler le fichier de l'appareil :
+Une fois le framework installé dans l’environnement ESPHome, renseigner votre fichier secrets.yaml, puis vérifier et compiler le YAML correspondant à votre appareil :
 
 ~~~sh
 esphome config haier-lave-linge.yaml
@@ -238,7 +238,7 @@ esphome config haier-congelateur.yaml
 esphome compile haier-congelateur.yaml
 ~~~
 
-Pour le format UF2, la méthode standard de LibreTiny consiste à laisser ltchiptool identifier le fichier. Exemple avec l'image compatible réellement compilée, depuis le poste Windows et après sauvegarde :
+Pour une image UF2 compatible, ltchiptool peut reconnaître automatiquement le format du fichier. Voici la commande standard LibreTiny à utiliser depuis Windows avec l’image compilée, après vérification des sauvegardes :
 
 ~~~bat
 .venv\Scripts\python.exe -m ltchiptool flash file firmware.uf2
@@ -250,7 +250,7 @@ La méthode UF2 standard est issue de LibreTiny, non une transcription certifié
 
 ## Migration historique du MK-QTWIFI-12 : OTA1
 
-Cartographie physique des zones identifiées sur le module examiné (2 Mio ; schéma non à l'échelle). Les blocs OTA indiquent les adresses de début, pas les tailles exactes des partitions.
+Voici les zones mémoire que j’ai identifiées sur mon MK-QTWIFI-12 (2 Mio). Le schéma n’est pas à l’échelle : les adresses OTA correspondent au début des partitions, pas à leurs tailles exactes.
 
 ~~~text
   Adresse         Flash MK-QTWIFI-12
