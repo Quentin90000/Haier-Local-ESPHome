@@ -20,7 +20,7 @@ Extraits du journal ESPHome du 20/12/2026, programme Coton à 40 °C, plafond d�
 | 42–43 | 00 2D | Vitesse demandée : 45 tr/min |
 | 46–47 | 00 2E | Vitesse instantanée : 46 tr/min |
 
-Les mots numériques indiqués sont en big-endian. La vitesse demandée instantanément ne correspond pas au plafond d’essorage sélectionné. Aucun checksum CN6 n’est identifié à ce stade.
+Les valeurs sur deux octets sont lues en big-endian (octet de poids fort en premier). La vitesse demandée à cet instant n’est pas le plafond d’essorage réglé au bandeau. Aucun checksum CN6 n’est identifié à ce stade.
 
 ### CN2 — 4 800 bauds, 8N1
 
@@ -40,7 +40,7 @@ Le CRC-16/ARC (initialisation 0, polynôme réfléchi 0xA001) des quatre trames 
 
 ## Congélateur H3F-320WSAAU1 — E++
 
-Exemple documenté de requête de lecture d’état **en clair** (format de référence, non présenté comme une capture de session active) :
+Exemple de requête de lecture d’état **en clair** pour illustrer le format E++. Ce n’est pas une capture de la session XOR active :
 
 ```text
 FF FF 0A 00 00 00 00 00 00 01 4D 01 59
@@ -92,4 +92,4 @@ Captures du 21/12/2026, programme Mixte, consigne 30 °C, sans séchage (version
 
 ![État des communications CN2/CN6 et couverture énergétique](home-assistant-lave-linge-cycle-04.png)
 
-La pesée a entraîné un ajustement de la durée prévue du cycle de 73 à 63 min et du lavage de 35 à 25 min. Pendant la chauffe, la puissance estimée atteint 2 103 W. La température de l’eau est de 21 °C, le tambour tourne à 46 tr/min et le hublot est verrouillé. Les deux bus sont actifs et la couverture énergétique du cycle en cours atteint 99,6 % (proportion couverte par l’estimation, et non précision de celle-ci).
+La pesée a entraîné un ajustement de la durée prévue du cycle de 73 à 63 min et du lavage de 35 à 25 min. Pendant la chauffe, la puissance estimée atteint 2 103 W. La température de l’eau est de 21 °C, le tambour tourne à 46 tr/min et le hublot est verrouillé. Les deux bus sont actifs. À cet instant, le calcul énergétique couvre 99,6 % de la durée du cycle observée. Il s’agit du taux de couverture du calcul, pas de sa précision.
