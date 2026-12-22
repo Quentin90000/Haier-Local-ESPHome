@@ -201,7 +201,7 @@ Ces interventions se font appareil hors tension. Si vous débutez, confiez-les �
 
 ## 6. Congélateur : remontage du module
 
-Modèle H3F-320WSAAU1, module MK-QTWIFI-12, carte du module HAIER_UPlug_8710BN 6V1 (22/08/2020). L'accès au module se fait par le cache de la charnière supérieure, fixé par deux vis cruciformes, sur mon modèle. L'appareil doit être débranché du secteur.
+Modèle H3F-320WSAAU1, module MK-QTWIFI-12, carte du module HAIER_UPlug_8710BN 6V1 (22/08/2020). L'accès au module se fait par le cache de la charnière supérieure, fixé par deux vis cruciformes, sur mon modèle. L'antenne Wi-Fi est intégrée directement au PCB du module. L'appareil doit être débranché du secteur.
 
 | MK-QTWIFI-12 : côté composants | MK-QTWIFI-12 : côté étiquette et broches |
 | --- | --- |
@@ -216,9 +216,10 @@ Modèle H3F-320WSAAU1, module MK-QTWIFI-12, carte du module HAIER_UPlug_8710BN 6
   │ GND             ├────── noir ──────────────────────┤ GND            │
   │ TX appareil    ├────── vert ─────────────────────►│ RXD1 / PA18    │
   │ RX appareil    │◄───── blanc ──────────────────────┤ TXD1 / PA23    │
-  └─────────────────┘                                 └───────┬────────┘
-                                                              │ Antenne d'origine
-                                                              ▼ Wi-Fi
+  └─────────────────┘                                 │ Antenne PCB    │
+                                                       └────────────────┘
+                                                              ⋮ Wi-Fi
+                                                              ▼
                                                          Home Assistant
 ~~~
 
@@ -237,7 +238,7 @@ Ces couleurs correspondent à mon faisceau ; elles peuvent différer sur un autr
 2. Déconnecter le module du faisceau sans tirer sur les fils.
 3. Sauvegarder puis flasher le module sur banc en suivant [FLASH.md](FLASH.md). Aucun fil de la carte frigorifique ne doit rester raccordé pendant la programmation.
 4. Après le flash, couper l’alimentation du banc, puis débrancher le FT232RL et l’alimentation externe.
-5. Rebrancher le faisceau d’origine sur le module et le cache en place. Sur ce congélateur, aucune modification supplémentaire n’est nécessaire.
+5. Rebrancher le faisceau d’origine, remettre le module et le cache en place. Sur ce congélateur, aucune modification supplémentaire n’est nécessaire.
 
 ## 7. Configuration ESPHome et Home Assistant
 
