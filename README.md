@@ -7,7 +7,7 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 | Modèle | Module Wi-Fi | Interface | Fonctionnement | Configuration |
 | --- | --- | --- | --- | --- |
 | HWD100-B14979-FR | HEWRQU1 (récupération Thermor Nagano) | CN2 / CN6 | Écoute passive | [2.2.0-rc34](haier-lave-linge.yaml) |
-| H3F-320WSAAU1 | MK-QTWIFI-12 d'origine | Haier E++ 2.17 | Lecture / commande | [1.0.1](haier-congelateur.yaml) |
+| H3F-320WSAAU1 | MK-QTWIFI-12 d'origine | Haier E++ 2.17 | Lecture / commande | [1.0.0](haier-congelateur.yaml) |
 
 ## Documentation
 
@@ -50,7 +50,7 @@ Certaines options sont reconnues en comparant les durées et les réglages trans
 
 ## H3F-320WSAAU1 — congélateur
 
-La version publique 1.0.0 reprend la V13.1.1 de développement : mêmes échanges E++, commandes et surveillance, avec des entités de diagnostic simplifiées. La version 1.0.1 retire trois diagnostics redondants, affiche l’uptime en mois de 30 jours et conserve la dernière version pour reconnaître les changements de firmware.
+La version publique 1.0.0 reprend la V13.1.1 de développement : mêmes échanges E++, commandes et surveillance, avec des entités de diagnostic simplifiées. L’uptime est affiché en mois de 30 jours et la dernière version du firmware est mémorisée pour reconnaître les changements de version.
 
 Le congélateur était déjà connecté à l’origine. J’ai uniquement reflashé son module Wi-Fi MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Il se trouve sous le cache de la charnière supérieure, fixé par deux vis cruciformes. Le faisceau, l’antenne et la carte frigorifique d’origine sont conservés.
 
