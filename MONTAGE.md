@@ -180,9 +180,14 @@ Sur ma carte, CN2 et CN6 partagent la même masse (GND). Cette masse n’est pas
  CN2 GND ────────────────────────────────●──── GND du module
 ~~~
 
-Les deux résistances divisent la tension du signal CN2 par quatre : Vout = Vin × 2,2 / (6,6 + 2,2) = Vin / 4. Avec 12 V en entrée, on obtient théoriquement 3 V en sortie. Sur mon montage HEWRQU1, CN6 ne nécessite pas de diviseur supplémentaire.
+Les résistances divisent la tension CN2 par quatre : Vout = Vin × 2,2 / (6,6 + 2,2) = Vin / 4.
 
-Pour vérifier le diviseur seul sur un banc isolé, j’ai appliqué 5 V en entrée et relevé 1,25 V en sortie. Ce test vérifie le rapport des résistances, pas les caractéristiques du signal CN2 ni son isolation.
+| Tension d'entrée | Tension de sortie | Vérification |
+| --- | --- | --- |
+| 12 V | 3 V | Calcul théorique |
+| 5 V | 1,25 V | Mesuré sur le diviseur seul, sur banc isolé |
+
+Ce test vérifie le rapport des résistances, pas les caractéristiques du signal CN2 ni son isolation. Sur mon montage HEWRQU1, CN6 ne nécessite pas de diviseur supplémentaire.
 
 ### 5.4 Préparer et vérifier le raccordement
 
@@ -253,7 +258,11 @@ Créer une clé API distincte pour chaque module, par exemple avec Python sur vo
 python -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
 ~~~
 
-Ne jamais publier secrets.yaml, les dumps d'origine ou les journaux contenant des identifiants. Pour le RTL8710BN, installer le fork exact utilisé par le projet avant compilation ; le chemin framework.source dans les YAML doit pointer vers sa vraie localisation. Voir [FLASH.md](FLASH.md) pour la base et le correctif UART utilisés. Si vous utilisez un ESP32, vous devez adapter la plateforme, la carte, les GPIO et vérifier la compilation ; le YAML n'est pas directement flashable sur un ESP32.
+Avant de compiler :
+
+- **RTL8710BN :** installer le fork exact de LibreTiny et son correctif UART (voir [FLASH.md](FLASH.md)). Vérifier le chemin framework.source dans le YAML.
+- **Autre microcontrôleur (ESP32, etc.) :** adapter la plateforme, la carte et les GPIO, puis vérifier la compilation. Le YAML fourni n'est pas directement flashable sur ESP32.
+- Ne jamais publier secrets.yaml, les dumps d'origine ou les journaux contenant des identifiants.
 
 ### 7.2 Paramétrage des UART
 
@@ -281,11 +290,23 @@ La première installation se fait par UART selon FLASH.md. Après le premier dé
 
 Une fois le montage contrôlé, isolé et les protections remontées, utiliser les commandes normales de l'appareil. Aucun câble USB ou instrument de mesure ne doit rester relié au montage.
 
-1. Vérifier dans ESPHome Device Builder que le module est en ligne sur le réseau Wi-Fi. Dans Home Assistant : Paramètres → Appareils et services → ajouter l'intégration ESPHome, renseigner l'adresse du module si nécessaire et sa clé API.
-2. Ouvrir les journaux via Wi-Fi. Le lave-linge peut être silencieux lorsque le bandeau est éteint ; allumer via le bouton normal puis sélectionner un programme. Vérifier que la température, le programme et le temps restant correspondent à l'affichage, sans envoyer de commande série.
-3. Pour le lave-linge, activer temporairement l'entité de diagnostic Capture UART CN2 et CN6 si une capture est nécessaire. Le format CN6 attendu commence notamment par 55 AA 3C ; CN2 utilise un CRC-16/ARC. Désactiver la capture après les essais.
-4. Pour le congélateur, vérifier dans les logs l'activation de la session XOR et la reconnaissance du TypeID. Les rapports d'état courts sont interrogés régulièrement ; les rapports détaillés ne sont pas nécessairement immédiats (environ 75 s dans mes captures). Vérifier que les températures et la porte sont cohérentes. Si le TypeID ne correspond pas, les commandes doivent rester bloquées.
-5. Tester uniquement des actions normales et sûres au bandeau. Ne pas provoquer volontairement de défaut, bloquer le moteur, shunter un verrou ou commander directement un actionneur. Les valeurs d'énergie du lave-linge sont des estimations, pas des mesures certifiées.
+**Connexion à Home Assistant**
+
+1. Vérifier que le module est en ligne dans ESPHome Device Builder.
+2. Dans Home Assistant : Paramètres → Appareils et services → ajouter l'intégration ESPHome.
+3. Renseigner l'adresse du module si nécessaire et sa clé API.
+4. Ouvrir les journaux via Wi-Fi.
+
+**Contrôles par appareil**
+
+| Lave-linge | Congélateur |
+| --- | --- |
+| Allumer le bandeau avec le bouton normal et sélectionner un programme. | Vérifier l'activation de la session XOR et la reconnaissance du TypeID dans les logs. |
+| Comparer programme, température et temps restant avec l'affichage. Aucun envoi de commande série. | Comparer les températures et l'état de la porte avec l'appareil. |
+| Si nécessaire, activer Capture UART CN2 et CN6, puis la désactiver après les essais. CN6 : en-tête 55 AA 3C ; CN2 : CRC-16/ARC. | Attendre les rapports détaillés (environ 75 s dans mes captures). Les rapports courts sont interrogés régulièrement. |
+| Le bus peut être silencieux lorsque le bandeau est éteint. | Si le TypeID ne correspond pas, les commandes doivent rester bloquées. |
+
+Tester uniquement les commandes normales de l'appareil. Ne pas provoquer volontairement de défaut, bloquer le moteur, shunter un verrou ou commander directement un actionneur. Les valeurs d'énergie du lave-linge sont des estimations, pas des mesures certifiées.
 
 Pour enregistrer les logs depuis une console disposant d'ESPHome :
 
