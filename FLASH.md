@@ -130,11 +130,26 @@ Procédure utilisée lors des lectures du module vert le 11/12/2026 (dossier RE 
 
 En mode téléchargement, le lecteur détecte les octets NAK `0x15`. J’ai ensuite effectué deux lectures à des débits différents : 460800 et 230400 bauds.
 
-**Précaution électrique :** le dossier V11 ne précise pas la protection de la sortie TXD du FT232RL pendant le pont. Ne pas mettre directement à la masse une sortie qui impose un niveau haut ; isoler TXD de LOG_U_IN durant le pont si nécessaire, puis rétablir la liaison après son retrait. Cette précaution de câblage n'est pas une nouvelle séquence testée. Le repère LOG_U_IN ci-dessus est celui de l'essai V11, et non le TX2 / PA30 de la procédure générique LibreTiny. Ne pas intervertir les deux méthodes.
+**Précautions :**
+
+- Le dossier V11 ne précise pas la protection de TXD du FT232RL pendant le pont. Ne pas mettre à la masse une sortie qui impose un niveau haut : isoler TXD de LOG_U_IN durant le pont si nécessaire, puis rétablir la liaison après son retrait. Cette précaution n'est pas une nouvelle séquence testée.
+- LOG_U_IN est le repère utilisé lors de l'essai V11, et non TX2 / PA30 de la procédure générique LibreTiny. Ne pas intervertir les deux méthodes.
 
 ### Latence FTDI sous Windows
 
-Gestionnaire de périphériques → Ports COM → USB Serial Port → Propriétés → Paramètres du port → Avancé → Latency Timer : 2 ms au lieu de 16 ms. Fermer puis rouvrir le port. Ce changement a débloqué la lecture du MK-QTWIFI-12 avec ltchiptool 4.7.0. Son journal normal à 115200 bauds indique RTL8710BN, uplugSDK 1.2.1.100.70995, firmware e_3.1.11, hardware R_4.1.00, build 2019-03-01.
+1. Ouvrir le Gestionnaire de périphériques → Ports COM → USB Serial Port.
+2. Ouvrir Propriétés → Paramètres du port → Avancé.
+3. Régler **Latency Timer sur 2 ms** (au lieu de 16 ms), puis fermer et rouvrir le port.
+
+Ce réglage a débloqué la lecture du MK-QTWIFI-12 avec ltchiptool 4.7.0.
+
+| Information du journal de démarrage (115200 bauds) | Valeur |
+| --- | --- |
+| Microcontrôleur | RTL8710BN |
+| SDK | uplugSDK 1.2.1.100.70995 |
+| Firmware | e_3.1.11 |
+| Matériel | R_4.1.00 |
+| Date de compilation | 2019-03-01 |
 
 ## Double sauvegarde de la Flash
 
@@ -178,7 +193,15 @@ certutil -hashfile dump_A.bin SHA256
 certutil -hashfile dump_B.bin SHA256
 ~~~
 
-Critères : 2 097 152 octets pour chaque dump, comparaison binaire identique et SHA-256 identiques. Les commandes de lecture sont reconstruites d'après le dossier maître et la documentation ltchiptool ; les images et commandes exactes de première écriture HEWRQU1 ne sont pas archivées dans le dossier.
+**Contrôles avant flash :**
+
+| Contrôle | Résultat attendu |
+| --- | --- |
+| Taille de chaque dump | 2 097 152 octets (2 Mio) |
+| Comparaison binaire (fc /b) | Fichiers identiques |
+| Empreintes SHA-256 | Identiques |
+
+Les commandes de lecture sont reconstruites d'après le dossier maître et la documentation ltchiptool. Les images et commandes exactes de première écriture HEWRQU1 ne sont pas archivées.
 
 ### MK-QTWIFI-12 — ltchiptool 4.7.0
 
@@ -202,7 +225,17 @@ certutil -hashfile dump_A.bin SHA256
 certutil -hashfile dump_B.bin SHA256
 ~~~
 
-En cas de lecture instable, vérifier la latence FTDI et l'alimentation. Le lecteur personnalisé haier_dump_safe_v2.py du dossier V11 a réalisé deux acquisitions à 460800 et 230400 bauds et vérifié la totalité des 2 Mio. Il dialoguait avec la ROM initialement à 1500000 bauds, négociait le débit, lisait par fenêtres de 32 Kio et blocs de 1024 octets. Les scripts historiques ne sont pas actuellement disponibles dans le dépôt. La méthode ltchiptool ci-dessus permet des lectures intégrales indépendantes. En cas de divergence ou lecture incomplète, ne rien écrire.
+En cas de lecture instable, vérifier la latence FTDI et l'alimentation. Les deux acquisitions historiques ont été réalisées avec haier_dump_safe_v2.py (dossier V11) :
+
+| Paramètre | Valeur |
+| --- | --- |
+| Débit ROM initial | 1 500 000 bauds |
+| Débits de lecture négociés | 460 800 et 230 400 bauds |
+| Fenêtre de lecture | 32 Kio |
+| Taille des blocs | 1 024 octets |
+| Flash intégralement vérifiée | 2 Mio |
+
+Les scripts historiques ne sont pas fournis. Les commandes ltchiptool ci-dessus permettent deux lectures intégrales indépendantes. Si les dumps diffèrent ou sont incomplets, ne rien écrire.
 
 ## Compilation et image ESPHome
 
@@ -286,7 +319,15 @@ flowchart TD
   H --> I[Tester le démarrage ESPHome]
 ~~~
 
-La procédure V11 préserve OTA2 et le reste du secteur système. Le premier binaire OTA1 était de 397312 octets. Les écritures ci-dessous sont **les commandes historiques documentées, pas une recette universelle**. Les images et helpers nécessaires ne sont pas fournis actuellement ; ne pas créer un secteur système en improvisant des adresses ou en recopiant les mots d'un autre dump. Valider le partitionnement, les empreintes des fichiers et la lecture intégrale avant chaque écriture. Si les préconditions diffèrent, arrêter.
+La procédure V11 préserve OTA2 et le reste du secteur système. Le premier binaire OTA1 faisait 397 312 octets.
+
+**Commandes historiques uniquement :** les images et scripts nécessaires ne sont pas fournis actuellement.
+
+Avant toute écriture :
+
+- Vérifier le partitionnement, les empreintes des fichiers et la lecture intégrale.
+- Ne pas improviser les adresses ni recopier les mots de sélection d'un autre dump.
+- Si les préconditions diffèrent, arrêter.
 
 ~~~bat
 py -m ltchiptool -v flash write haier-esphome-ota1.bin -d %HAIER_COM% -f ambz -s 0xB000
