@@ -311,7 +311,7 @@ Pour le bit n, l'octet à lire est DATA[9 − floor(n/8)] et le masque est 1 << 
 | Interrogation des alarmes | 120 s |
 | Rapport détaillé spontané du congélateur | Environ 75 s (observé, indépendant des interrogations) |
 
-**Surveillance des communications**
+**Watchdog de communication**
 
 | Événement | Délai |
 | --- | --- |
