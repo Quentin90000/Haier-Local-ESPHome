@@ -30,7 +30,7 @@ Voir le [schéma de raccordement](../MONTAGE.md#51-schéma-général-en-fonction
 
 ## HEWRQU1 — module récupéré sur la climatisation Thermor
 
-Module bleu, RTL8710BN. Le verso montre les marquages RXD, TXD, VIN, GND, LOG_RX et LOG_TX. Le module est réutilisé pour le lave-linge ; il ne s’agit pas de son module d’origine.
+Module bleu, RTL8710BN. Antenne Wi-Fi intégrée au module, sans câble d’antenne externe. Le verso montre les marquages RXD, TXD, VIN, GND, LOG_RX et LOG_TX. Le module est réutilisé pour le lave-linge ; il ne s’agit pas de son module d’origine.
 
 | Recto | Verso |
 | --- | --- |
