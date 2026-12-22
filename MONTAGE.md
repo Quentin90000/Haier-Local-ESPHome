@@ -57,7 +57,7 @@ R1 peut être constituée de trois résistances de 2,2 kΩ en série.
 
 ## 3. Repérer les fils et les broches
 
-Sur le HEWRQU1, les références suivantes sont celles du module utilisé :
+Voici le brochage du HEWRQU1 que j’utilise :
 
 | Marquage / signal | GPIO | Broche relevée | Programmation | Fonctionnement du lave-linge |
 | --- | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ Sur le HEWRQU1, les références suivantes sont celles du module utilisé :
 | GND | — | 14 | GND banc | GND machine |
 | VIN | — | 15 | +5 V banc | +5 V CN6 |
 
-PA18/PA23 : repérage par sérigraphie, numérotation physique non établie.
+Pour PA18 et PA23, se fier aux marquages RXD et TXD du module. Je n’ai pas établi leur numéro de broche physique.
 
 | HEWRQU1 : côté composants | HEWRQU1 : côté sérigraphies |
 | --- | --- |
@@ -76,7 +76,7 @@ PA18/PA23 : repérage par sérigraphie, numérotation physique non établie.
 
 ## 4. Programmer le module sur banc
 
-Le module doit être déconnecté de tous les fils provenant de la machine avant de suivre cette partie.
+Avant de programmer le module sur banc, déconnecter tous les fils qui le relient à l’appareil.
 
 ### 4.1 Schéma du banc HEWRQU1
 
@@ -107,7 +107,7 @@ Le module doit être déconnecté de tous les fils provenant de la machine avant
 2. Mettre la résistance de 1 kΩ entre LOG_TX (PA30, broche 12) et GND.
 3. Rétablir uniquement le 5 V de banc.
 4. Retirer la résistance temporaire, puis rebrancher l'USB du FT232RL.
-5. Lancer ltchiptool dans le dossier préparé avec le port COM réel.
+5. Lancer ltchiptool dans le dossier préparé, en utilisant le port COM de votre adaptateur.
 
 ### 4.3 Sauvegarde et flash
 
@@ -157,7 +157,7 @@ Marquages de la carte : `V98538`, `HZN V13783`, `VER E`. Photos prises avant le 
   Les deux flèches série entrent dans le module : aucun TX n'est relié.
 ~~~
 
-Masse CN2/CN6 commune sur la carte testée ; GND distinct de la terre de protection.
+Sur ma carte, CN2 et CN6 partagent la même masse (GND). Cette masse n’est pas la terre de protection.
 
 ### 5.2 Liste des fils à raccorder
 
@@ -180,17 +180,17 @@ Masse CN2/CN6 commune sur la carte testée ; GND distinct de la terre de protect
  CN2 GND ────────────────────────────────●──── GND du module
 ~~~
 
-Rapport du diviseur : Vout = Vin × 2,2 / (6,6 + 2,2) = Vin / 4 (3 V pour 12 V en entrée, valeur théorique). CN6 : aucun diviseur supplémentaire.
+Les deux résistances divisent la tension du signal CN2 par quatre : Vout = Vin × 2,2 / (6,6 + 2,2) = Vin / 4. Avec 12 V en entrée, on obtient théoriquement 3 V en sortie. Sur mon montage HEWRQU1, CN6 ne nécessite pas de diviseur supplémentaire.
 
-Contrôle du diviseur seul sur banc isolé : 5 V en entrée → 1,25 V en sortie. Ce contrôle ne qualifie ni le signal CN2 ni son isolation.
+Pour vérifier le diviseur seul sur un banc isolé, j’ai appliqué 5 V en entrée et relevé 1,25 V en sortie. Ce test vérifie le rapport des résistances, pas les caractéristiques du signal CN2 ni son isolation.
 
 ### 5.4 Préparer et vérifier le raccordement
 
-Le travail interne suivant doit être réalisé hors tension et par une personne compétente en sécurité électrique si vous débutez :
+Ces interventions se font appareil hors tension. Si vous débutez, confiez-les à une personne qualifiée en sécurité électrique :
 
 1. Repérer les vias CN2 et CN6 à partir des sérigraphies et des photos : CN2 (GND, WL, +5V, GND, BUS, +12V) ; CN6 (VIN, GND, RX1, TX1).
 2. Souder le faisceau sur les vias identifiés, sans modifier les liaisons d’origine. CN7 précâblé mais inutilisé.
-3. Contrôler continuité, absence de court-circuit, diviseur et absence de liaison TX du module.
+3. Vérifier la continuité des fils, l’absence de court-circuit, le pont diviseur et l’absence de raccordement des sorties TX du module.
 4. Isoler et fixer le faisceau à distance des parties mobiles, chaudes et secteur.
 5. Fixer le module et le diviseur dans un boîtier et remonter les protections.
 
@@ -224,15 +224,15 @@ Modèle H3F-320WSAAU1, module MK-QTWIFI-12, carte du module HAIER_UPlug_8710BN 6
 | Vert | RXD1 / PA18 | Réception depuis le congélateur |
 | Blanc | TXD1 / PA23 | Émission vers le congélateur |
 
-Couleurs relevées sur ce faisceau uniquement.
+Ces couleurs correspondent à mon faisceau ; elles peuvent différer sur un autre modèle.
 
 ### 6.2 Montage
 
-1. Après débranchement et mise en sécurité de l'appareil, retirer les deux vis du cache plastique de la charnière supérieure et accéder au module/antenne. Photographier les connecteurs et le cheminement des câbles.
+1. Une fois le congélateur débranché et mis en sécurité, retirer les deux vis du cache de la charnière supérieure. Photographier les connecteurs et le passage des câbles avant de déposer le module.
 2. Déconnecter le module du faisceau sans tirer sur les fils. Conserver l'antenne et son câble.
-3. Sauvegarder et programmer le module sur le banc séparé en suivant FLASH.md ; aucun fil de la carte frigorifique ne doit être raccordé pendant le flash.
-4. Une fois la programmation terminée, couper le banc et retirer le FT232RL et l'alimentation externe.
-5. Rebrancher le connecteur d'origine tel qu'il était ; remettre l'antenne, le module et le cache en place. Ne rien modifier sur la carte frigorifique et ne pas ajouter de résistance.
+3. Sauvegarder puis flasher le module sur banc en suivant [FLASH.md](FLASH.md). Aucun fil de la carte frigorifique ne doit rester raccordé pendant la programmation.
+4. Après le flash, couper l’alimentation du banc, puis débrancher le FT232RL et l’alimentation externe.
+5. Rebrancher le faisceau d’origine et remettre l’antenne, le module et le cache en place. Sur ce congélateur, aucune modification de la carte frigorifique ni résistance supplémentaire n’est nécessaire.
 
 ## 7. Configuration ESPHome et Home Assistant
 
@@ -297,14 +297,14 @@ Voir [PROTOCOLES.md](PROTOCOLES.md) pour les formats de trames.
 
 ## 9. Adapter un autre modèle
 
-1. Identifier modèle, références de cartes, profil SAV et interface disponible.
-2. Caractériser brochage, isolation, niveaux, direction et type de bus avec une personne qualifiée.
-3. Adapter électriquement l’interface et commencer en RX uniquement.
-4. Configurer les UART ESPHome et libérer les ports du logger. Capture : `debug.direction: RX`, `dummy_receiver: true`.
-5. Capturer les changements de programme, température, essorage et options, un paramètre à la fois.
-6. Identifier structure, CRC et offsets par comparaison des captures ; intégrer uniquement les champs établis.
+1. Relever le modèle de l’appareil, les références des cartes électroniques, le profil SAV et les connecteurs disponibles.
+2. Identifier le brochage, les niveaux électriques, l’isolation, le type de bus et le sens des échanges avec une personne qualifiée.
+3. Adapter l’interface aux niveaux électriques du bus et commencer par écouter les communications (RX uniquement).
+4. Configurer les UART dans ESPHome et libérer les ports série utilisés par le logger. Pour la capture : `debug.direction: RX`, `dummy_receiver: true`.
+5. Enregistrer les trames en changeant un seul réglage à la fois : programme, température, essorage ou option. Noter les réglages associés à chaque capture.
+6. Comparer les captures pour retrouver la structure des trames, leur éventuel CRC et la position des champs (offsets). N’intégrer que les données identifiées.
 
-Pour une contribution : modèle, carte, module, photos, débit, captures brutes et réglages associés.
+Si vous souhaitez partager vos essais, indiquez le modèle, la carte, le module, le débit du bus et les réglages utilisés. Joignez les photos et les captures brutes.
 
 ## 10. Dépannage
 
