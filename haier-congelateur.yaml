@@ -1,10 +1,24 @@
+substitutions:
+  firmware_version: "1.0.1"
+
 esphome:
   name: haier-congelateur
   friendly_name: Congélateur Haier
 
   project:
     name: haier.freezer
-    version: "1.0.0"
+    version: "${firmware_version}"
+
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          const std::string current = "${firmware_version}";
+          const auto previous = id(epp_previous_version);
+          if (!previous.empty() && previous != current) {
+            id(epp_last_recovery) = "Changement de firmware " + previous + " → " + current;
+          }
+          id(epp_previous_version) = current;
 
 rtl87xx:
   board: generic-rtl8710bn-2mb-788k
@@ -37,12 +51,10 @@ wifi:
   on_connect:
     - lambda: |-
         id(epp_wifi_ready) = true;
-        ++id(epp_wifi_connections);
 
   on_disconnect:
     - lambda: |-
         id(epp_wifi_ready) = false;
-        ++id(epp_wifi_disconnects);
 
 uart:
   id: haier_uart
@@ -62,8 +74,6 @@ globals:
   - {id: epp_parser_epoch, type: uint32_t, restore_value: false, initial_value: '0'}
 
   - {id: epp_wifi_ready, type: bool, restore_value: false, initial_value: 'false'}
-  - {id: epp_wifi_connections, type: uint32_t, restore_value: false, initial_value: '0'}
-  - {id: epp_wifi_disconnects, type: uint32_t, restore_value: false, initial_value: '0'}
   - {id: epp_typeid_ok, type: bool, restore_value: false, initial_value: 'false'}
   - {id: epp_crypto_state, type: int, restore_value: false, initial_value: '0'}
   - {id: epp_crypto_started, type: uint32_t, restore_value: false, initial_value: '0'}
@@ -110,7 +120,12 @@ globals:
   - {id: epp_last_rtt, type: uint32_t, restore_value: false, initial_value: '0'}
   - {id: epp_rtt_valid, type: bool, restore_value: false, initial_value: 'false'}
   - {id: epp_consecutive_timeouts, type: uint32_t, restore_value: false, initial_value: '0'}
-  - {id: epp_last_recovery, type: std::string, restore_value: false, initial_value: '"Démarrage"'}
+  - {id: epp_last_recovery, type: std::string, restore_value: false, initial_value: '"Démarrage du module"'}
+  - id: epp_previous_version
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 32
+    initial_value: '""'
 
 sensor:
 
@@ -183,21 +198,6 @@ sensor:
     accuracy_decimals: 0
     update_interval: never
 
-  - platform: template
-    name: "Nombre de connexions Wi-Fi"
-    entity_category: diagnostic
-    accuracy_decimals: 0
-    state_class: total_increasing
-    update_interval: 15s
-    lambda: return float(id(epp_wifi_connections));
-
-  - platform: template
-    name: "Nombre de déconnexions Wi-Fi"
-    entity_category: diagnostic
-    accuracy_decimals: 0
-    state_class: total_increasing
-    update_interval: 15s
-    lambda: return float(id(epp_wifi_disconnects));
 
   - platform: wifi_signal
     name: "Signal Wi-Fi"
@@ -354,24 +354,26 @@ text_sensor:
       name: "Adresse MAC"
       entity_category: diagnostic
 
-  - platform: uptime
-    name: "Temps de fonctionnement"
+  - platform: template
+    name: "Uptime"
+    icon: mdi:timer-outline
     entity_category: diagnostic
     update_interval: 5s
+    lambda: |-
+      uint64_t seconds = esphome::millis_64() / 1000ULL;
+      const unsigned long months = seconds / 2592000ULL;
+      seconds %= 2592000ULL;
+      const unsigned long days = seconds / 86400ULL;
+      seconds %= 86400ULL;
+      const unsigned long hours = seconds / 3600ULL;
+      seconds %= 3600ULL;
+      const unsigned long minutes = seconds / 60ULL;
+      const unsigned long secs = seconds % 60ULL;
+      char buf[64];
+      snprintf(buf, sizeof(buf), "%lu mois %lu j %02lu h %02lu min %02lu s",
+               months, days, hours, minutes, secs);
+      return {std::string(buf)};
 
-    format:
-      days: "j"
-      hours: "h"
-      minutes: "min"
-      seconds: "s"
-      separator: " "
-      expand: true
-
-  - platform: template
-    name: "Version firmware Haier"
-    entity_category: diagnostic
-    update_interval: 60s
-    lambda: return {"1.0.0"};
 
   - platform: template
     name: "Alarmes congélateur"
