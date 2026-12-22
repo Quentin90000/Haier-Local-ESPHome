@@ -113,42 +113,45 @@ Les octets 3=2F (Coton), 5=28 (40 °C), 6=03 (3 rinçages restants), 9=19 (25 °
 
 ### Cartographie de la trame longue
 
-| Offset | Format | Signification |
-| --- | --- | --- |
-| 0–2 | 55 AA 3C | En-tête et longueur totale |
-| 3 | U8 | Programme |
-| 4 | U8 | Cible de niveau d'eau interne ; pas en litres |
-| 5 | U8 | Consigne température (°C) |
-| 6 | U8 | Rinçages restants ; pas nécessairement le nombre initial |
-| 7 | U8 | Phase, dépend du programme |
-| 8 | U8 | Indice niveau d'eau, pas en litres |
-| 9 | U8 | Température eau (°C) |
-| 10–11 | U8 | Grandeurs thermiques moteur B/A, reprises de CN2 8190 |
-| 12 | U8 | Non attribué |
-| 13 | U8 | Indicateur de fin du séchage principal, pas un sélecteur H1/H2/H3 |
-| 14 | U8 | Référence thermique du séchage automatique (0 = non calculée) |
-| 15–16 | U8 | Températures d'air séchage entrée/sortie, °C |
-| 17 | U8 | État condensation |
-| 18 | U8 | Signature de déverrouillage 0x32 |
-| 19–20 | U8 | Diagnostic brut |
-| 21–22 | U8 | Commandes assouplissant / pulvérisation |
-| 23 | U8 | Non attribué |
-| 24–25 | U8 | Commandes vidange / chauffe lavage |
-| 26–27 | BE16 | Temps restant, minutes ; recalculé par le contrôleur |
-| 28–29 | BE16 | Grandeur moteur brute, pas puissance secteur |
-| 30–31 | BE16 | Grandeur de tension interne |
-| 32–33 | BE16 | Résultat du dernier balourd ; 9999 = initialisation/indisponibilité |
-| 34–35 | BE16 | Compteur d'énergie interne de séchage |
-| 36–39 | 2 x BE16 | Coefficients internes C/K ; aucune conversion en humidité ou kg validée |
-| 40–41 | BE16 | Statut moteur brut / diagnostic |
-| 42–43 | signé BE16 | Consigne moteur tr/min |
-| 44 | U8 | Non attribué |
-| 45 | U8 | Durée de lavage en minutes |
-| 46–47 | BE16 | Vitesse réelle du tambour tr/min |
-| 48 | U8 | Non attribué |
-| 49 | U8 | Seuil de balourd brut |
-| 50–51 | BE16 | Balourd instantané brut |
-| 52–59 | 8 octets | Suffixe brut, non attribué |
+| Offset | Format | Fonction | Unité / valeurs |
+| --- | --- | --- | --- |
+| 0–2 | 55 AA 3C | En-tête et longueur totale | 60 octets |
+| 3 | U8 | Programme sélectionné | Code (voir tableau suivant) |
+| 4 | U8 | Cible de niveau d'eau interne | Indice brut, pas en litres |
+| 5 | U8 | Température de consigne du lavage | °C |
+| 6 | U8 | Nombre de rinçages restants, distinct du nombre initial | Rinçages |
+| 7 | U8 | Phase du cycle | Code dépendant du programme |
+| 8 | U8 | Niveau d'eau | Indice brut, pas en litres |
+| 9 | U8 | Température de l'eau de lavage | °C |
+| 10–11 | U8 | Grandeurs thermiques moteur B/A reprises de CN2 8190 | Valeurs brutes |
+| 12 | U8 | Non attribué | — |
+| 13 | U8 | Indicateur de fin du séchage principal, distinct de la sélection H1/H2/H3 | Indicateur |
+| 14 | U8 | Référence thermique du séchage automatique | 0 = non calculée |
+| 15 | U8 | Température d'entrée d'air de séchage | °C |
+| 16 | U8 | Température de sortie d'air de séchage | °C |
+| 17 | U8 | État de condensation du séchage | État logique |
+| 18 | U8 | Signature de déverrouillage du hublot | 0x32 |
+| 19–20 | U8 | Diagnostic | Valeurs brutes |
+| 21 | U8 | Commande de l'électrovanne d'assouplissant | État de commande |
+| 22 | U8 | Commande de l'électrovanne de pulvérisation | État de commande |
+| 23 | U8 | Non attribué | — |
+| 24 | U8 | Commande de la pompe de vidange | État de commande |
+| 25 | U8 | Demande de chauffe de la résistance de lavage | État de commande |
+| 26–27 | BE16 | Temps restant recalculé par le contrôleur | min |
+| 28–29 | BE16 | Grandeur moteur, distincte de la puissance secteur | Valeur brute |
+| 30–31 | BE16 | Grandeur de tension interne | Valeur brute |
+| 32–33 | BE16 | Résultat du dernier balourd | Indice brut ; 9999 = initialisation/indisponibilité |
+| 34–35 | BE16 | Compteur d'énergie interne de séchage | Valeur interne |
+| 36–39 | 2 × BE16 | Coefficients internes C/K | Valeurs brutes, pas de conversion en humidité ou kg |
+| 40–41 | BE16 | Statut moteur / diagnostic | Bits d'état bruts |
+| 42–43 | signé BE16 | Vitesse de rotation demandée au moteur | tr/min |
+| 44 | U8 | Non attribué | — |
+| 45 | U8 | Durée du lavage | min |
+| 46–47 | BE16 | Vitesse réelle du tambour | tr/min |
+| 48 | U8 | Non attribué | — |
+| 49 | U8 | Seuil de balourd | Indice brut |
+| 50–51 | BE16 | Balourd instantané | Indice brut |
+| 52–59 | 8 octets | Suffixe non attribué | Valeurs brutes |
 
 ### Codes programmes intégrés (CN6[3])
 
@@ -163,7 +166,20 @@ Les octets 3=2F (Coton), 5=28 (40 °C), 6=03 (3 rinçages restants), 9=19 (25 °
 | 3E | i-Refresh | 43 | Coton 20 |
 | A4 | Eco 40-60 | | |
 
-Le numéro de phase dépend du programme sélectionné. Par exemple, 07 correspond à un lavage/régulation thermique en Coton ou Mixte, mais à l'essorage intermédiaire en Express 15. Exemples Coton : 02 pesée, 1A essorage final, 1D préchauffage séchage, 1E séchage principal, 1F refroidissement, 23 fin signalée. Mixte : 02 pesée, 17 essorage final, 20 fin signalée. Express 15 : 12 essorage final, 1A fin signalée. Voir la fonction de décodage du YAML pour la liste par programme ; ne pas inférer un état de fin uniquement depuis un numéro de phase.
+Le code de phase CN6[7] dépend du programme. Voici quelques exemples (hexadécimal) :
+
+| Phase | Coton | Mixte | Express 15 |
+| --- | --- | --- | --- |
+| Pesée du linge | 02 | 02 | — |
+| Lavage / régulation thermique | 07 | 07 | — |
+| Essorage intermédiaire | — | — | 07 |
+| Essorage final | 1A | 17 | 12 |
+| Préchauffage du séchage | 1D | — | — |
+| Séchage principal | 1E | — | — |
+| Refroidissement | 1F | — | — |
+| Fin de cycle signalée | 23 | 20 | 1A |
+
+Le tiret indique un code non renseigné dans ce tableau. La liste par programme figure dans le YAML ; ne pas déduire une fin de cycle uniquement du code de phase.
 
 ### Options, énergie et limites
 
@@ -183,7 +199,23 @@ Le module Wi-Fi d’origine MK-QTWIFI-12 échange des données dans les deux sen
 FF FF | LEN | FLAGS | 5 octets adresse | TYPE | DATA | SUM
 ~~~
 
-Index du corps après les deux octets FF : LEN=0, FLAGS=1, adresse=2..6, TYPE=7, DATA=8..LEN-1, SUM=LEN. LEN = 8 + taille DATA. Flags 00 = clair, 80 = XOR. Clé de protocole XOR répétée BD 5E AC 31, appliquée depuis TYPE jusqu'au dernier octet DATA. Ce mécanisme de protocole n'est pas un chiffrement moderne de sécurité. Dans le corps et SUM, chaque FF est échappé FF 55 sur le fil. Le préambule reste FF FF. SUM = somme modulo 256 du corps clair (LEN inclus, SUM exclu) ; en mode clair le code ajoute également 0x55 pour chaque FF du corps. Vérifier la somme après déséchappement et, si nécessaire, déchiffrement XOR.
+Offsets du corps après les deux octets FF :
+
+| Champ | Offset | Fonction |
+| --- | --- | --- |
+| LEN | 0 | Longueur : 8 + taille de DATA |
+| FLAGS | 1 | 00 : clair ; 80 : XOR |
+| Adresse | 2–6 | Adresse sur 5 octets |
+| TYPE | 7 | Type de message |
+| DATA | 8 à LEN−1 | Données utiles |
+| SUM | LEN | Checksum |
+
+**Décodage et intégrité :**
+
+- Le préambule reste FF FF. Dans le corps et SUM, chaque FF est transmis sous la forme FF 55.
+- En mode XOR, la clé de protocole répétée BD 5E AC 31 s'applique de TYPE au dernier octet DATA. Ce n'est pas un chiffrement moderne de sécurité.
+- SUM est la somme modulo 256 du corps clair (LEN inclus, SUM exclu). En mode clair, le code ajoute 0x55 pour chaque FF du corps.
+- Vérifier le checksum après déséchappement et, si nécessaire, décodage XOR.
 
 Exemple de requête d'état claire : FF FF 0A 00 00 00 00 00 00 01 4D 01 59. En exploitation v1.0.0, les échanges d'état utilisent la session XOR négociée.
 
@@ -208,21 +240,22 @@ Profil Haier : DeviceType 16004, BD_275W Europe, version cartographie 1.0.3 ; Ty
 
 Offsets dans DATA, en incluant les deux octets de code 6D01 ou 7D01.
 
-| Rapport | Offset | Décodage |
-| --- | --- | --- |
-| Les deux | 10 | Consigne brute - 31 °C, valeurs 7/11/13/15/35 uniquement |
-| Les deux | 15 | Bit 3 S.Frz ; bit 4 Fresher Zone |
-| Les deux | 17 | Bit 1 porte ouverte |
-| 7D01 | 30–31 | Sonde réfrigération BE16 x 0,1 - 38 °C |
-| 7D01 | 36–37 | Sonde congélation, même conversion |
-| 7D01 | 38–39 | Sonde dégivrage LE16 x 0,1 - 38 °C (ordre particulier) |
-| 7D01 | 40–41 | Sonde ambiance BE16 x 0,1 - 38 °C |
-| 7D01 | 42–43 | Sonde compartiment convertible, même conversion |
-| 7D01 | 61 | Niveau ventilateur 0–10 |
-| 7D01 | 65 | Fréquence compresseur (Hz) |
-| 7D01 | 67 | Bits volets d'air, uniquement journalisés dans v1.0.0 ; affectation mécanique non vérifiée |
-| 7D01 | 71 | Bit 0 résistance chauffante |
-| 7D01 | 73 | Bit 0 éclairage |
+| Rapport | Offset | Fonction | Conversion / unité |
+| --- | --- | --- | --- |
+| Les deux | 10 | Température de consigne | Valeur brute − 31 °C (7/11/13/15/35 uniquement) |
+| Les deux | 15, bit 3 | S.Frz (super congélation) | 0/1 |
+| Les deux | 15, bit 4 | Fresher Zone | 0/1 |
+| Les deux | 17, bit 1 | État de la porte du congélateur | 0 : fermée ; 1 : ouverte |
+| 7D01 | 30–31 | Sonde de température de réfrigération | BE16 × 0,1 − 38 °C |
+| 7D01 | 36–37 | Sonde de température de congélation | BE16 × 0,1 − 38 °C |
+| 7D01 | 38–39 | Sonde de température de dégivrage | LE16 × 0,1 − 38 °C (ordre particulier) |
+| 7D01 | 40–41 | Sonde de température ambiante | BE16 × 0,1 − 38 °C |
+| 7D01 | 42–43 | Sonde de température du compartiment convertible | BE16 × 0,1 − 38 °C |
+| 7D01 | 61 | Niveau du ventilateur | 0–10 (niveau) |
+| 7D01 | 65 | Fréquence du compresseur | Hz |
+| 7D01 | 67 | État des volets d'air (journalisé seulement ; affectation mécanique non vérifiée) | Bits d'état |
+| 7D01 | 71, bit 0 | État de la résistance chauffante | 0/1 |
+| 7D01 | 73, bit 0 | Éclairage du congélateur | 0/1 |
 
 Les sondes 16 bits dépassant 880 sont indisponibles. Exemple de dégivrage observé : 86 00 → LE16 134 → -24,6 °C. La cartographie constructeur contient d'autres propriétés non exposées dans v1.0.0, notamment affichage. Aucun compteur de puissance/énergie n'est identifié dans ce profil.
 
