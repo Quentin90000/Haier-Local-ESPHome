@@ -47,34 +47,47 @@ assert crc16_arc(bytes.fromhex('03')) == 0x0140
 
 ### Registres principaux
 
-Les offsets de ce tableau commencent au premier octet des données utiles (payload), sans l’adresse, le registre, la longueur ni le CRC. Une commande de chauffe, par exemple, indique une demande de la carte, pas une mesure du fonctionnement réel de la résistance.
+Les offsets commencent à zéro, au premier octet des données utiles (payload), sans l'adresse, le registre, la longueur ni le CRC. Les registres et les masques sont en hexadécimal. Les commandes indiquent une demande de la carte ; les retours logiques ne constituent pas une mesure électrique de l'actionneur.
 
-| Registre | Champ | Interprétation |
-| --- | --- | --- |
-| 0100 | 0–1, signé BE16 | Consigne de rotation, tr/min ; signe = sens |
-| 0100 | 2–3, BE16 | Rampe, tr/min/s pour les valeurs 10 et 50 validées |
-| 0100 | 4–5 | Paramètre de limite interne, ne pas confondre avec la vitesse réelle ou le réglage utilisateur |
-| 0200 | 1, bits 0–1 | Demande de verrouillage : 1 déverrouillage, 2 verrouillage |
-| 0200 | 2, masque 01/02/04/08 | Assouplissant / pulvérisation / lavage principal / vidange |
-| 0200 | 3, masque 02 | Demande de chauffe lavage |
-| 0300 | 0, masque 01/02/04 | Commande de chauffe séchage / condensation / ventilateur |
-| 8180 | 0–1, BE16 | Vitesse réelle, tr/min |
-| 8188 | 0–1, BE16 | Indice d'irrégularité (balourd) |
-| 8188 | 2–3, BE16 | Entrée de pesée, sans conversion en kg |
-| 8188 | 4–5, signé BE16 | Angle cumulé en degrés ; saturation ±32400 |
-| 8190 | 0, 1 | Grandeurs thermiques moteur brutes |
-| 8190 | 2, 3 | Mot d'état moteur reconstruit par masque ; pas un code défaut constructeur certifié |
-| 8198 | 3–4 / 5–6 | Grandeurs électriques moteur brutes ; ne pas assimiler à des mesures secteur étalonnées |
-| 81B0 | 0 / 1 | Compteur modulo 256, 12 ticks/tour / horloge 10 ms par tick |
-| 81B0 | 2–3 / 4–5 | Grandeurs moteur / entrée secondaire de pesée |
-| 82A0 | 0 | 19 déverrouillé, 1A verrouillé |
-| 82B0 | 0 / 2 / 3 | Compteurs hydrauliques en secondes (01 / 04 / 08), saturés à 255 |
-| 82B8 | 0–1, BE16 | Compteur de chauffe lavage en secondes |
-| 82B8 | 5 | Retour logique chauffe lavage (0/1) |
-| 8390 | 0–3 | Deux ADC NTC séchage : haut x 4 + bas ; conversion par table firmware |
-| 8390 | 7 et 8398[0] | Compteur chauffe séchage BE16 réparti sur deux messages ; contrôler fraîcheur et rollover |
-| 8398 | 3 | Retour logique chauffe séchage, interprétation dépendante de la phase |
-| 0500 | 5 octets | Observé, non attribué comme transport général des défauts |
+| Registre | Champ | Fonction | Unité / valeurs |
+| --- | --- | --- | --- |
+| 0100 | 0–1, signé BE16 | Consigne de vitesse de rotation du tambour ; le signe indique le sens | tr/min |
+| 0100 | 2–3, BE16 | Rampe d'accélération du moteur | tr/min/s (10 et 50 validés) |
+| 0100 | 4–5 | Paramètre de limite interne du moteur, distinct de la vitesse réelle et de la sélection au bandeau | Non confirmée |
+| 0200 | 1, bits 0–1 | Commande de verrouillage du hublot | 1 : déverrouillage demandé ; 2 : verrouillage demandé |
+| 0200 | 2, masque 0x01 | Commande de l'électrovanne d'assouplissant | 0/1 |
+| 0200 | 2, masque 0x02 | Commande de l'électrovanne de pulvérisation | 0/1 |
+| 0200 | 2, masque 0x04 | Commande de l'électrovanne de lavage principal | 0/1 |
+| 0200 | 2, masque 0x08 | Commande de la pompe de vidange | 0/1 |
+| 0200 | 3, masque 0x02 | Demande de chauffe de la résistance de lavage (eau) | 0/1 |
+| 0300 | 0, masque 0x01 | Demande de chauffe de la résistance de séchage (air) | 0/1 |
+| 0300 | 0, masque 0x02 | Commande de l'électrovanne d'eau de condensation du séchage | 0/1 |
+| 0300 | 0, masque 0x04 | Commande du ventilateur de circulation d'air de séchage | 0/1 |
+| 8180 | 0–1, BE16 | Vitesse réelle de rotation du tambour | tr/min |
+| 8188 | 0–1, BE16 | Indice d'irrégularité de rotation du tambour (balourd) | Indice brut |
+| 8188 | 2–3, BE16 | Grandeur utilisée pour la pesée du linge | Valeur brute, pas de conversion en kg |
+| 8188 | 4–5, signé BE16 | Angle de rotation cumulé du tambour | ° (saturation à ±32 400°) |
+| 8190 | 0 / 1 | Deux grandeurs thermiques du moteur ; affectation physique exacte des sondes non identifiée | Valeurs brutes, conversion en °C non confirmée |
+| 8190 | 2–3 | Mot d'état du moteur reconstruit par masque ; distinct des codes défaut constructeur | Bits d'état |
+| 8198 | 3–4 | Grandeur électrique associée au bus continu du moteur | Valeur brute, conversion en V non confirmée |
+| 8198 | 5–6 | Grandeur électrique moteur, courant supposé | Valeur brute, conversion en A non confirmée |
+| 81B0 | 0 | Compteur de rotation du tambour | 12 ticks/tour, modulo 256 |
+| 81B0 | 1 | Compteur temporel | 10 ms/tick, modulo 256 |
+| 81B0 | 2–3 | Grandeur électrique moteur exploitée dans l'estimation de puissance | Valeur brute, conversion directe en W non confirmée |
+| 81B0 | 4–5 | Grandeur secondaire utilisée pour la pesée du linge | Valeur brute, pas de conversion en kg |
+| 82A0 | 0 | Retour d'état du verrouillage du hublot (distinct de l'ouverture physique de la porte) | 0x19 : déverrouillé ; 0x1A : verrouillé |
+| 82A0 | 2 | Sonde de température de l'eau de lavage ; index inversé (255 − ADC), conversion par table firmware | °C après conversion |
+| 82B0 | 0 | Compteur de commande de l'électrovanne d'assouplissant | s, saturation à 255 |
+| 82B0 | 1 | Compteur de commande de l'électrovanne de pulvérisation | s, saturation à 255 |
+| 82B0 | 2 | Compteur de commande de l'électrovanne de lavage principal | s, saturation à 255 |
+| 82B0 | 3 | Compteur de commande de la pompe de vidange | s, saturation à 255 |
+| 82B8 | 0–1, BE16 | Durée cumulée de chauffe de la résistance de lavage | s |
+| 82B8 | 5 | Retour logique de chauffe de la résistance de lavage | 0/1 |
+| 8390 | 0–1 | Sonde NTC de température d'entrée d'air de séchage ; ADC = haut × 4 + bas, conversion par table firmware | °C après conversion (résolution 0,1 °C) |
+| 8390 | 2–3 | Sonde NTC de température de sortie d'air de séchage ; même conversion | °C après conversion (résolution 0,1 °C) |
+| 8390 / 8398 | 8390[7] / 8398[0] | Durée cumulée de chauffe de la résistance de séchage ; BE16 réparti sur deux messages, vérifier leur fraîcheur et le débordement du compteur | s |
+| 8398 | 3 | Retour logique de chauffe de la résistance de séchage, interprétation selon la phase | Valeur logique |
+| 0500 | 5 octets | Message observé ; fonction exacte non déterminée, pas de preuve d'un transport général des défauts | Non identifiée |
 
 En analysant de nouveau les captures du 17 décembre, j’ai retrouvé 131 633 paires requête/réponse CN2 avec CRC valide et 4 389 trames longues CN6. Ces captures comportent quelques interruptions et ne représentent donc pas nécessairement un cycle complet.
 
