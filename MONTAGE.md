@@ -27,8 +27,8 @@ Dans les limites autorisées par la législation applicable, je décline toute r
 | --- | --- |
 | Lave-linge Haier HWD100-B14979-FR non connecté | Ajouter un module Wi-Fi HEWRQU1, écouter CN6 et CN2. |
 | Congélateur H3F-320WSAAU1 déjà connecté | Reflasher uniquement son module Wi-Fi MK-QTWIFI-12 d'origine. Aucun ajout de matériel en fonctionnement. |
-| Autre modèle non connecté | Identifier le bus disponible, ses niveaux électriques et son débit. Adapter le câblage et le logiciel ; ne pas supposer que les noms des connecteurs suffisent. |
-| Autre modèle déjà connecté | Identifier le module d'origine et son protocole. Réutiliser le module seulement si sa compatibilité est confirmée. |
+
+Pour un autre appareil, voir la [méthode d'adaptation](#9-adapter-un-autre-modèle) : ajout d'un module Wi-Fi sur un appareil non connecté ou réutilisation du module d'origine sur un appareil connecté.
 
 ### Précautions indispensables
 
@@ -56,6 +56,8 @@ Dans les limites autorisées par la législation applicable, je décline toute r
 R1 peut être constituée de trois résistances de 2,2 kΩ en série.
 
 ## 3. Repérer les fils et les broches
+
+Les deux modules (HEWRQU1 et MK-QTWIFI-12) possèdent une antenne Wi-Fi intégrée au module, sans antenne externe à raccorder.
 
 Voici le brochage du HEWRQU1 que j’utilise :
 
@@ -320,6 +322,8 @@ Voir [PROTOCOLES.md](PROTOCOLES.md) pour les formats de trames.
 ## 9. Adapter un autre modèle
 
 1. Relever le modèle de l’appareil, les références des cartes électroniques, le profil SAV et les connecteurs disponibles.
+   - Appareil non connecté : rechercher une interface de communication interne et choisir un module compatible pour récupérer les données.
+   - Appareil déjà connecté : relever la référence du module Wi-Fi et de son microcontrôleur. S’appuyer sur la documentation du fabricant (fiche technique, brochage, procédure de programmation), puis vérifier sa compatibilité avec ESPHome ou LibreTiny. Google est votre ami !
 2. Identifier le brochage, les niveaux électriques, l’isolation, le type de bus et le sens des échanges avec une personne qualifiée.
 3. Adapter l’interface aux niveaux électriques du bus et commencer par écouter les communications (RX uniquement).
 4. Configurer les UART dans ESPHome et libérer les ports série utilisés par le logger. Pour la capture : `debug.direction: RX`, `dummy_receiver: true`.
