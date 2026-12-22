@@ -228,17 +228,68 @@ Les sondes 16 bits dépassant 880 sont indisponibles. Exemple de dégivrage obse
 
 ### Commandes du congélateur
 
-La v1.0.0 limite les écritures à 5D04 (consigne), 5D21 (S.Frz) et 5D24 (Fresher Zone). Les valeurs de consigne autorisées sont : 0007 = -24 °C, 000B = -20 °C, 000D = -18 °C, 000F = -16 °C (Eco), 0023 = +4 °C (Fridge). Les deux modes booléens utilisent 0000 / 0001. Home Assistant affiche l’état confirmé par le congélateur, et non l’état demandé avant réception de sa réponse.
+La v1.0.0 autorise uniquement les écritures suivantes :
+
+| Registre | Fonction | Valeurs autorisées |
+| --- | --- | --- |
+| 5D04 | Réglage de la température de consigne | Voir tableau ci-dessous |
+| 5D21 | S.Frz (super congélation) | 0000 : désactivé ; 0001 : activé |
+| 5D24 | Fresher Zone | 0000 : désactivé ; 0001 : activé |
+
+**Consignes de température (5D04)**
+
+| Valeur hexadécimale | Température | Mode associé |
+| --- | --- | --- |
+| 0007 | −24 °C | Congélation |
+| 000B | −20 °C | Congélation |
+| 000D | −18 °C | Congélation |
+| 000F | −16 °C | Eco |
+| 0023 | +4 °C | Fridge (réfrigération) |
+
+Home Assistant affiche l'état confirmé par le congélateur après réception de sa réponse.
 
 ### Alarmes 0F5A
 
-DATA = 0F 5A + 8 octets de masque ; bit n lu dans DATA[9 - floor(n/8)], masque 1 << (n % 8). Masque nul = aucune alarme signalée. Dictionnaire v1.0.0 : 0 sonde ambiance, 1 sonde réfrigération, 3 sonde congélation, 4 sonde convertible, 8 sonde dégivrage, 10 communication cartes, 12 ventilateur congélateur, 14 dégivrage congélateur, 18 dégivrage réfrigération, 33 porte ouverte. Les bits inconnus restent affichés par numéro.
+Le champ DATA contient l'identifiant 0F 5A suivi de 8 octets (64 bits d'alarme). Chaque bit actif signale une alarme ; si tous les bits sont à zéro, aucune alarme n'est signalée.
+
+| Bit (décimal) | Alarme |
+| --- | --- |
+| 0 | Sonde de température ambiante |
+| 1 | Sonde de température de réfrigération |
+| 3 | Sonde de température de congélation |
+| 4 | Sonde de température du compartiment convertible |
+| 8 | Sonde de dégivrage |
+| 10 | Communication entre les cartes électroniques |
+| 12 | Ventilateur du congélateur |
+| 14 | Dégivrage du congélateur |
+| 18 | Dégivrage de la partie réfrigération |
+| 33 | Porte ouverte |
+
+Pour le bit n, l'octet à lire est DATA[9 − floor(n/8)] et le masque est 1 << (n % 8). Les bits non identifiés sont affichés par leur numéro.
 
 ### Supervision v1.0.0
 
-Le diagnostic « Dernière trame E++ » indique le temps depuis la dernière trame reçue dont le checksum a été vérifié. L’ancienneté du dernier rapport d’état du congélateur est contrôlée séparément.
+**Fréquence des échanges E++**
 
-Lecture 4D01 toutes les 5 s ; TypeID à 10 s lors de l'identification ; interrogation alarmes toutes les 120 s. Rapport détaillé spontané historiquement observé environ toutes les 75 s, indépendamment du polling. Timeout transaction 1500 ms, état direct périmé après 45 s, rapport détaillé périmé après 180 s, reconnexion après silence XOR de 120 s. Le firmware de la machine conserve la régulation et ses protections.
+| Échange | Intervalle |
+| --- | --- |
+| Lecture de l'état (4D01) | 5 s |
+| TypeID (identification de l'appareil) | 10 s lors de l'identification |
+| Interrogation des alarmes | 120 s |
+| Rapport détaillé spontané du congélateur | Environ 75 s (observé, indépendant des interrogations) |
+
+**Surveillance des communications**
+
+| Événement | Délai |
+| --- | --- |
+| Réponse attendue à une transaction | 1 500 ms |
+| État direct considéré comme périmé | 45 s |
+| Rapport détaillé considéré comme périmé | 180 s |
+| Reconnexion après absence d'échanges XOR | 120 s |
+
+Le capteur « Dernière trame E++ » indique le temps écoulé depuis la réception de la dernière trame dont le checksum a été vérifié, en secondes. L'ancienneté du dernier rapport d'état est surveillée séparément.
+
+La régulation et les protections du congélateur restent gérées par son firmware d'origine.
 
 ## 5. Reproduction et références
 
