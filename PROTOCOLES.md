@@ -2,7 +2,7 @@
 
 [Accueil](README.md) · [Montage](MONTAGE.md) · [Flash](FLASH.md) · [Lave-linge RC34](haier-lave-linge.yaml) · [Congélateur v1.0.0](haier-congelateur.yaml) · [Exemples de trames](captures/README.md)
 
-**Périmètre :** HWD100-B14979-FR (EAH0, 2603) ; H3F-320WSAAU1 (BD_275W Europe). Offsets base zéro, trames hexadécimales ; BE16 = big-endian, LE16 = little-endian. Les champs non confirmés sont distingués des champs décodés.
+**Périmètre :** HWD100-B14979-FR (EAH0, 2603) et H3F-320WSAAU1 (BD_275W Europe). Les trames sont écrites en hexadécimal et la numérotation des octets (offsets) commence à zéro. BE16 désigne une valeur 16 bits dont l’octet de poids fort arrive en premier ; LE16, l’inverse. Les champs non confirmés restent distingués des champs décodés.
 
 ## 1. Interfaces série
 
@@ -26,7 +26,7 @@
 | Écriture observée | adresse, registre, longueur, données, CRC16 | 03 00 02 00 00 C0 E5 |
 | Accusé | adresse, CRC16 | 03 01 40 |
 
-Associer chaque réponse à la requête précédente (adresse, longueur, CRC) : le registre est absent de la réponse. Les blocs UART du logger ne délimitent pas les trames.
+Le numéro du registre ne figure pas dans la réponse. Il faut donc retrouver la requête précédente à partir de l’adresse, de la longueur et du CRC. Une ligne du logger UART peut contenir plusieurs trames ou seulement une partie de trame.
 
 CRC-16/ARC : init 0x0000, polynôme réfléchi 0xA001, XOR final 0x0000. Contrairement à certaines implémentations utilisant ce CRC, le bus transmet le poids fort puis le poids faible. Exemple de vérification hors ligne :
 
@@ -47,7 +47,7 @@ assert crc16_arc(bytes.fromhex('03')) == 0x0140
 
 ### Registres principaux
 
-Offsets relatifs au payload (sans adresse, registre, longueur ni CRC). Une commande est une demande et non une preuve du fonctionnement physique de l'actionneur.
+Les offsets de ce tableau commencent au premier octet des données utiles (payload), sans l’adresse, le registre, la longueur ni le CRC. Une commande de chauffe, par exemple, indique une demande de la carte, pas une mesure du fonctionnement réel de la résistance.
 
 | Registre | Champ | Interprétation |
 | --- | --- | --- |
@@ -76,16 +76,16 @@ Offsets relatifs au payload (sans adresse, registre, longueur ni CRC). Une comma
 | 8398 | 3 | Retour logique chauffe séchage, interprétation dépendante de la phase |
 | 0500 | 5 octets | Observé, non attribué comme transport général des défauts |
 
-Exemple de validation historique : le rejeu de la campagne du 17 décembre a identifié 131633 paires requête/réponse CN2 avec CRC valide et 4389 trames longues CN6. Des lacunes de capture subsistent ; ne pas extrapoler à un cycle complet.
+En analysant de nouveau les captures du 17 décembre, j’ai retrouvé 131 633 paires requête/réponse CN2 avec CRC valide et 4 389 trames longues CN6. Ces captures comportent quelques interruptions et ne représentent donc pas nécessairement un cycle complet.
 
 ## 3. Lave-linge — CN6
 
 ### Enveloppe
 
 - Trame longue : 55 AA 3C + 57 octets, soit 60 au total.
-- Trame courte observée : 55 AA 0D + dix octets FF, soit 13 au total. Ne permet pas seule de distinguer pause et annulation.
+- Trame courte observée : 55 AA 0D + dix octets FF, soit 13 au total. Cette trame seule ne permet pas de distinguer une pause d’une annulation.
 - Les suffixes 52–59 étaient nuls dans de nombreuses captures ; aucun checksum global n'a été identifié. Il serait incorrect de traiter ces octets comme un CRC validé.
-- Resynchroniser le flux sur les formats attendus, contrôler les plages et conserver les octets inconnus pour diagnostic.
+- Pour décoder le flux, retrouver les débuts de trames attendus, vérifier les plages de valeurs et conserver les octets encore inconnus pour les prochaines analyses.
 
 Exemple capturé pendant Coton 40 °C, sans séchage :
 
@@ -150,19 +150,19 @@ Les octets 3=2F (Coton), 5=28 (40 °C), 6=03 (3 rinçages restants), 9=19 (25 °
 | 3E | i-Refresh | 43 | Coton 20 |
 | A4 | Eco 40-60 | | |
 
-La table des phases n'est pas globale. Par exemple, 07 correspond à un lavage/régulation thermique en Coton ou Mixte, mais à l'essorage intermédiaire en Express 15. Exemples Coton : 02 pesée, 1A essorage final, 1D préchauffage séchage, 1E séchage principal, 1F refroidissement, 23 fin signalée. Mixte : 02 pesée, 17 essorage final, 20 fin signalée. Express 15 : 12 essorage final, 1A fin signalée. Voir la fonction de décodage du YAML pour la liste par programme ; ne pas inférer un état de fin uniquement depuis un numéro de phase.
+Le numéro de phase dépend du programme sélectionné. Par exemple, 07 correspond à un lavage/régulation thermique en Coton ou Mixte, mais à l'essorage intermédiaire en Express 15. Exemples Coton : 02 pesée, 1A essorage final, 1D préchauffage séchage, 1E séchage principal, 1F refroidissement, 23 fin signalée. Mixte : 02 pesée, 17 essorage final, 20 fin signalée. Express 15 : 12 essorage final, 1A fin signalée. Voir la fonction de décodage du YAML pour la liste par programme ; ne pas inférer un état de fin uniquement depuis un numéro de phase.
 
 ### Options, énergie et limites
 
 Rinçage+ : sur Coton, la valeur initiale de CN6[6] passe de 2 à 5 suivant P0–P3. Les options de séchage et taches exploitent les signatures de début de cycle (programme, phase, cible, température, rinçages, durée lavage, temps restant). Un supplément de temps ne suffit pas à identifier un pictogramme dans tous les cas. Les références relatives aux autres familles de programmes sont signalées comme calculées ou ambiguës dans RC34.
 
-Le compteur chauffe séchage peut être reconstitué par CN2 8390[7] et 8398[0]. Le modèle issu de l'analyse des firmwares apparentés calcule U = floor(1000 x BE16(CN6[30:32]) / 1414) + 3 et P = floor(10 x U² / 345). La résistance nominale de 34,5 ohms est cohérente avec la pièce de séchage 0024000400 (1400 W / 220 V). Ce modèle ne constitue pas un wattmètre secteur ; la couverture, les phases, les états de chauffe et les lacunes sont pris en compte. Ne pas confondre le plafond d'essorage sélectionné avec la vitesse maximale atteinte.
+Le compteur chauffe séchage peut être reconstitué par CN2 8390[7] et 8398[0]. Le modèle issu de l'analyse des firmwares apparentés calcule U = floor(1000 x BE16(CN6[30:32]) / 1414) + 3 et P = floor(10 x U² / 345). La résistance nominale de 34,5 ohms est cohérente avec la pièce de séchage 0024000400 (1400 W / 220 V). Ce modèle ne constitue pas un wattmètre secteur ; la couverture, les phases, les états de chauffe et les lacunes sont pris en compte. La vitesse d’essorage sélectionnée au bandeau correspond à un plafond : la machine ne l’atteint pas forcément pendant le cycle.
 
-Restent ouverts : durée exacte sélectionnée de fin différée, code défaut transporté sur EAH0, niveaux de séchage actifs hors Coton et signatures positives taches Mixte/Synthétique. Pas de conversion validée kg/litres. Le firmware exact 2603 n'est pas disponible. La reconnaissance éventuelle de rapports E++ dans RC34 demeure un diagnostic, pas une preuve que ceux-ci sont émis par la machine.
+Restent ouverts : durée exacte sélectionnée de fin différée, code défaut transporté sur EAH0, niveaux de séchage actifs hors Coton et signatures positives taches Mixte/Synthétique. Aucune conversion en kilogrammes de linge ou litres d’eau n’a été validée. Le firmware exact 2603 n'est pas disponible. La reconnaissance éventuelle de rapports E++ dans RC34 demeure un diagnostic, pas une preuve que ceux-ci sont émis par la machine.
 
 ## 4. Congélateur — E++ 2.17
 
-Émulation bidirectionnelle du module d’origine MK-QTWIFI-12 ; contrôleur frigorifique inchangé.
+Le module Wi-Fi d’origine MK-QTWIFI-12 échange des données dans les deux sens avec le congélateur. Le contrôleur frigorifique reste inchangé.
 
 ### Structure et contrôle d'intégrité
 
@@ -215,7 +215,7 @@ Les sondes 16 bits dépassant 880 sont indisponibles. Exemple de dégivrage obse
 
 ### Commandes du congélateur
 
-La v1.0.0 limite les écritures à 5D04 (consigne), 5D21 (S.Frz) et 5D24 (Fresher Zone). Les valeurs de consigne autorisées sont : 0007 = -24 °C, 000B = -20 °C, 000D = -18 °C, 000F = -16 °C (Eco), 0023 = +4 °C (Fridge). Les deux modes booléens utilisent 0000 / 0001. Les états des commandes ne sont pas optimistes : la lecture de l'appareil fait foi.
+La v1.0.0 limite les écritures à 5D04 (consigne), 5D21 (S.Frz) et 5D24 (Fresher Zone). Les valeurs de consigne autorisées sont : 0007 = -24 °C, 000B = -20 °C, 000D = -18 °C, 000F = -16 °C (Eco), 0023 = +4 °C (Fridge). Les deux modes booléens utilisent 0000 / 0001. Home Assistant affiche l’état confirmé par le congélateur, et non l’état demandé avant réception de sa réponse.
 
 ### Alarmes 0F5A
 
@@ -223,7 +223,7 @@ DATA = 0F 5A + 8 octets de masque ; bit n lu dans DATA[9 - floor(n/8)], masque 1
 
 ### Supervision v1.0.0
 
-Le diagnostic « Dernière trame E++ » indique le temps depuis la dernière trame reçue dont le checksum a été vérifié. La surveillance de fraîcheur de l’état appareil reste indépendante.
+Le diagnostic « Dernière trame E++ » indique le temps depuis la dernière trame reçue dont le checksum a été vérifié. L’ancienneté du dernier rapport d’état du congélateur est contrôlée séparément.
 
 Lecture 4D01 toutes les 5 s ; TypeID à 10 s lors de l'identification ; interrogation alarmes toutes les 120 s. Rapport détaillé spontané historiquement observé environ toutes les 75 s, indépendamment du polling. Timeout transaction 1500 ms, état direct périmé après 45 s, rapport détaillé périmé après 180 s, reconnexion après silence XOR de 120 s. Le firmware de la machine conserve la régulation et ses protections.
 
