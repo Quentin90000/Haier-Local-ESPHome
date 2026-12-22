@@ -28,7 +28,7 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 | Version affichée | 2603 |
 | Module ajouté | HEWRQU1 — RTL8710BN, Flash 2 Mio |
 
-Le module HEWRQU1 provient d'une climatisation Thermor Nagano passée en local avec un ESP8266. Il dispose de deux UART et est alimenté par CN6 (5 V). Les fils du faisceau sont soudés sur les vias de la carte. CN7 est précâblé mais non exploité.
+J’ai récupéré le HEWRQU1 d’une climatisation Thermor Nagano que j’avais passée en local avec un ESP8266. Ses deux UART permettent d’écouter CN2 et CN6, et le module est alimenté directement par le 5 V de CN6. Les fils du faisceau sont soudés sur les vias de la carte. CN7 est précâblé, mais je ne l’utilise pas encore.
 
 | Bus | GPIO RX | Débit | Format | Adaptation |
 | --- | --- | --- | --- | --- |
@@ -46,13 +46,13 @@ Aucune émission série vers le lave-linge. Le logger UART est désactivé (`bau
 - Compteurs internes, puissance et énergie estimées, bilan de cycle.
 - Surveillance des communications et capture brute CN2/CN6.
 
-Certaines options sont décodées par signatures temporelles. L'énergie est estimée, et non mesurée directement.
+Certaines options sont reconnues en comparant les durées et les réglages transmis en début de cycle. L’énergie est estimée à partir des données de la machine, et non mesurée directement.
 
 ## H3F-320WSAAU1 — congélateur
 
 La version publique 1.0.0 reprend la V13.1.1 de développement : mêmes échanges E++, commandes et surveillance, avec des entités de diagnostic simplifiées.
 
-Module d'origine MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Accessible sous le cache de la charnière supérieure (deux vis cruciformes). Seul son firmware a été remplacé. Faisceau, antenne et carte frigorifique conservés.
+Le congélateur était déjà connecté à l’origine. J’ai uniquement reflashé son module Wi-Fi MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Il se trouve sous le cache de la charnière supérieure, fixé par deux vis cruciformes. Le faisceau, l’antenne et la carte frigorifique d’origine sont conservés.
 
 | Protocole | RX | TX | Débit | Format |
 | --- | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ Projets et ressources de référence :
 - [LibreTiny](https://github.com/libretiny-eu/libretiny) · [ltchiptool](https://github.com/libretiny-eu/ltchiptool)
 - [Ghidra](https://github.com/NationalSecurityAgency/ghidra)
 
-Les tables de décodage sont spécifiques aux modèles testés. Pour un autre appareil, relever modèle, carte, module, brochage, niveaux et débit ; comparer les captures obtenues en modifiant un seul paramètre à la fois. Voir [méthode d'adaptation](MONTAGE.md#9-adapter-un-autre-modèle).
+Les tables de décodage correspondent aux modèles testés. Pour adapter le projet à un autre appareil, il faut relever son modèle, la référence de sa carte et de son module Wi-Fi, puis identifier le brochage, les niveaux électriques et le débit du bus. Le principe reste le même : enregistrer les trames en changeant un seul réglage à la fois. Voir la [méthode d’adaptation](MONTAGE.md#9-adapter-un-autre-modèle).
 
 ## Travaux en cours
 
