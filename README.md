@@ -30,7 +30,7 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 
 J’ai récupéré le HEWRQU1 d’une climatisation Thermor Nagano que j’avais passée en local avec un ESP8266. Ses deux UART permettent d’écouter CN2 et CN6, et le module est alimenté directement par le 5 V de CN6. Les fils du faisceau sont soudés sur les vias de la carte. CN7 est précâblé, mais je ne l’utilise pas encore.
 
-| Bus | GPIO RX | Débit | Format | Adaptation |
+| Bus | GPIO RX | Débit (bauds) | Format | Adaptation |
 | --- | --- | --- | --- | --- |
 | CN6 (télémétrie) | PA18 | 9600 | 8N1 non inversé | Directe |
 | CN2 (bus interne) | PA29 | 4800 | 8N1 non inversé | Diviseur 6,6 kΩ / 2,2 kΩ |
@@ -54,13 +54,23 @@ La version publique 1.0.0 reprend la V13.1.1 de développement : mêmes échange
 
 Le congélateur était déjà connecté à l’origine. J’ai uniquement reflashé son module Wi-Fi MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Il se trouve sous le cache de la charnière supérieure, fixé par deux vis cruciformes. Le faisceau, l’antenne et la carte frigorifique d’origine sont conservés.
 
-| Protocole | RX | TX | Débit | Format |
+| Protocole | RX | TX | Débit (bauds) | Format |
 | --- | --- | --- | --- | --- |
 | Haier E++ 2.17 | PA18 | PA23 | 9600 | 8N1 |
 
 ### Données et commandes
 
-Températures des sondes, consigne, modes Eco, S.Frz et Fresher Zone, porte, fréquence du compresseur, niveau du ventilateur, alarmes et surveillance des communications. La régulation du compresseur reste assurée par le contrôleur d'origine.
+| Fonction | Données et commandes disponibles |
+| --- | --- |
+| Températures | Sondes ambiante, réfrigération, congélation, dégivrage et compartiment convertible (°C) |
+| Réglages | Consigne de température (°C), S.Frz (super congélation), Fresher Zone ; lecture du mode Eco |
+| Compresseur | État de fonctionnement et fréquence (Hz) |
+| Ventilation | État de fonctionnement et niveau du ventilateur (0–10) |
+| Autres états | Porte, éclairage, résistance chauffante |
+| Alarmes | État, détail des alarmes et acquittement manuel |
+| Diagnostic | Surveillance des communications E++ |
+
+La régulation du compresseur reste assurée par le contrôleur d'origine.
 
 ## Matériel de programmation
 
@@ -73,13 +83,20 @@ Voir le [guide de programmation](FLASH.md) pour le montage.
 
 ## Compilation et installation
 
-- ESPHome / LibreTiny 1.14.0.
-- Cible : `generic-rtl8710bn-2mb-788k`.
-- Fork LibreTiny de référence : [AllstarGER/libretiny — commit db96cd9](https://github.com/AllstarGER/libretiny/tree/db96cd9d3af823f7f6c15f0cb68ed981287576f6), base vérifiée sur les deux appareils.
-- Corrections UART étudiées : [PR #429](https://github.com/libretiny-eu/libretiny/pull/429) et [PR #432](https://github.com/libretiny-eu/libretiny/pull/432).
-- Version locale effectivement utilisée sur les deux appareils : `/config/libretiny-haier-v121`. Le [correctif UART local](libretiny-haier-uart-rx.patch) est fourni dans le dépôt. La procédure de récupération de la base exacte et d’application du patch est détaillée dans [FLASH.md](FLASH.md#compilation-et-image-esphome).
-- Configuration réseau et API : [secrets.example.yaml](secrets.example.yaml).
-- Procédure de flash initial et sauvegarde des firmwares : [FLASH.md](FLASH.md). Les fichiers intermédiaires historiques du flash du congélateur restent à publier.
+| Prérequis | Référence |
+| --- | --- |
+| Framework | ESPHome / LibreTiny 1.14.0 |
+| Cible | generic-rtl8710bn-2mb-788k |
+| Fork vérifié sur les deux appareils | [AllstarGER/libretiny — commit db96cd9](https://github.com/AllstarGER/libretiny/tree/db96cd9d3af823f7f6c15f0cb68ed981287576f6) |
+| Correctif UART | [Patch local](libretiny-haier-uart-rx.patch) (PR étudiées : [#429](https://github.com/libretiny-eu/libretiny/pull/429), [#432](https://github.com/libretiny-eu/libretiny/pull/432)) |
+| Chemin local du framework | /config/libretiny-haier-v121 |
+| Configuration réseau et API | [secrets.example.yaml](secrets.example.yaml) |
+
+1. Préparer le fork et son correctif en suivant [FLASH.md](FLASH.md#compilation-et-image-esphome).
+2. Configurer les secrets, puis compiler le YAML correspondant à l'appareil.
+3. Sauvegarder le firmware d'origine avant de programmer le module (voir [FLASH.md](FLASH.md)).
+
+Les fichiers intermédiaires historiques du flash du congélateur restent à publier.
 
 ## Rétro-ingénierie
 
