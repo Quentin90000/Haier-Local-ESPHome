@@ -52,7 +52,7 @@ Certaines options sont reconnues en comparant les durées et les réglages trans
 
 La version publique 1.0.0 reprend la V13.1.1 de développement : mêmes échanges E++, commandes et surveillance, avec des entités de diagnostic simplifiées. L’uptime est affiché en mois de 30 jours et la dernière version du firmware est mémorisée pour reconnaître les changements de version.
 
-Le congélateur était déjà connecté à l’origine. J’ai uniquement reflashé son module Wi-Fi MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Il se trouve sous le cache de la charnière supérieure, fixé par deux vis cruciformes. Le faisceau, l’antenne et la carte frigorifique d’origine sont conservés.
+Le congélateur était déjà connecté à l’origine. J’ai uniquement reflashé son module Wi-Fi MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Il se trouve sous le cache de la charnière supérieure, fixé par deux vis cruciformes. Son antenne Wi-Fi est intégrée directement au PCB. Le faisceau et la carte frigorifique d’origine sont conservés.
 
 | Protocole | RX | TX | Débit (bauds) | Format |
 | --- | --- | --- | --- | --- |
