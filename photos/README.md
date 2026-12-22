@@ -10,6 +10,28 @@ Référence 0021800238CA, étiquette V98538, version 2603, sérigraphie HZN V137
 | --- | --- |
 | <img src="carte-0021800238CA-recto.webp" width="420" alt="Carte 0021800238CA côté composants"> | <img src="carte-0021800238CA-verso.jpg" width="420" alt="Carte 0021800238CA côté sélecteur"> |
 
+### Repérage des points de raccordement
+
+| CN7 — côté composants | CN2 et CN6 — côté sélecteur |
+| --- | --- |
+| <img src="carte-0021800238CA-recto-reperage.webp" width="420" alt="Repérage CN7"> | <img src="carte-0021800238CA-verso-reperage.webp" width="420" alt="Repérage CN2 et CN6"> |
+
+| Connecteur | Fonction | Communication |
+| --- | --- | --- |
+| CN2 | Bus interne, notamment moteur | 4 800 bauds, 8N1 |
+| CN6 | Interface Wi-Fi | 9 600 bauds, 8N1 |
+| CN7 | Afficheur du bandeau | I²C présumé, non décodé |
+
+- CN2 BUS : réception via le pont diviseur 6,6 kΩ / 2,2 kΩ. Domaine 12 V.
+- CN6 TX : réception des trames ; RX réservé au futur pilotage. +5 V et GND alimentent le module HEWRQU1.
+- CN7 SDA, SCL, SDB : 5 V au repos, précâblés mais non exploités.
+
+Les tensions annotées correspondent à ma carte ; elles ne représentent pas nécessairement les niveaux haut et bas des signaux série. Ne pas les transposer à un autre modèle ni raccorder directement des GPIO 3,3 V sans vérifier leur compatibilité.
+
+Voir le [schéma de raccordement](../MONTAGE.md#51-schéma-général-en-fonctionnement) et les [précautions électriques](../MONTAGE.md#précautions-indispensables) avant toute intervention.
+
+
+
 ## HEWRQU1 — module récupéré sur la climatisation Thermor
 
 Module bleu, RTL8710BN. Le verso montre les marquages RXD, TXD, VIN, GND, LOG_RX et LOG_TX. Le module est réutilisé pour le lave-linge ; il ne s’agit pas de son module d’origine.
