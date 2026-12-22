@@ -16,15 +16,11 @@ Référence 0021800238CA, étiquette V98538, version 2603, sérigraphie HZN V137
 | --- | --- |
 | <img src="carte-0021800238CA-recto-reperage.webp" width="420" alt="Repérage CN7"> | <img src="carte-0021800238CA-verso-reperage.webp" width="420" alt="Repérage CN2 et CN6"> |
 
-| Connecteur | Fonction | Communication |
-| --- | --- | --- |
-| CN2 | Bus interne, notamment moteur | 4 800 bauds, 8N1 |
-| CN6 | Interface Wi-Fi | 9 600 bauds, 8N1 |
-| CN7 | Afficheur du bandeau | I²C présumé, non décodé |
-
-- CN2 BUS : réception via le pont diviseur 6,6 kΩ / 2,2 kΩ. Domaine 12 V.
-- CN6 TX : réception des trames ; RX réservé au futur pilotage. +5 V et GND alimentent le module HEWRQU1.
-- CN7 SDA, SCL, SDB : 5 V au repos, précâblés mais non exploités.
+| Connecteur | Fonction | Communication | Points de raccordement |
+| --- | --- | --- | --- |
+| CN2 | Bus interne, notamment moteur | 4 800 bauds, 8N1 | BUS : réception via le diviseur 6,6 kΩ / 2,2 kΩ (domaine 12 V) |
+| CN6 | Interface Wi-Fi | 9 600 bauds, 8N1 | TX : réception des trames ; RX réservé au futur pilotage ; +5 V et GND : alimentation du module HEWRQU1 |
+| CN7 | Afficheur du bandeau | I²C présumé, non décodé | SDA, SCL, SDB : 5 V au repos, précâblés mais non exploités |
 
 Les tensions annotées correspondent à ma carte ; elles ne représentent pas nécessairement les niveaux haut et bas des signaux série. Ne pas les transposer à un autre modèle ni raccorder directement des GPIO 3,3 V sans vérifier leur compatibilité.
 
