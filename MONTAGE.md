@@ -343,7 +343,7 @@ Si vous souhaitez partager vos essais, indiquez le modèle, la carte, le module,
 | Wi-Fi fonctionne, mais aucune trame lave-linge | Vérifier que le bandeau est allumé, le mode capture, les vitesses 4800/9600 et le raccordement réception seul. Si une correction physique est nécessaire, remettre hors tension d'abord. |
 | Trames illisibles / CRC invalides | Vérifier débit, format, inversion et adéquation électrique par une personne compétente ; ne pas augmenter la tension ou supprimer un diviseur au hasard. |
 | Programme identifié mais valeur incohérente sur un autre modèle | Conserver la capture ; ne pas corriger le champ par intuition. Le profil de la carte et les offsets peuvent être différents. |
-| Congélateur communique mais pilotage indisponible | Vérifier le TypeID, la session XOR et la fraîcheur des rapports ; ne pas désactiver les garde-fous du YAML. |
+| Congélateur communique mais pilotage indisponible | Vérifier le TypeID, la session XOR et la fraîcheur des rapports. Ne pas désactiver le watchdog de communication ni les contrôles de compatibilité. |
 | Appareil présente un comportement anormal | Arrêter la machine par les commandes normales si possible, la débrancher et faire vérifier le montage. Ne pas continuer les essais en présence d'un défaut. |
 
 ### Références
