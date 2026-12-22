@@ -46,7 +46,19 @@ Exemple de requête de lecture d’état **en clair** pour illustrer le format E
 FF FF 0A 00 00 00 00 00 00 01 4D 01 59
 ```
 
-Préambule FF FF ; longueur 0A ; flags 00 ; type 01 ; données 4D 01 ; checksum additif 59. Lors d’une session active, le logiciel utilise le flag 80 et le XOR prévu par le protocole. Exemple de donnée réellement observée dans le rapport détaillé : sonde de dégivrage 86 00 (little-endian), 134 / 10 − 38 = −24,6 °C.
+| Champ | Octets (hexadécimal) | Fonction |
+| --- | --- | --- |
+| Préambule | FF FF | Début de trame |
+| Longueur | 0A | Longueur du corps hors checksum |
+| Flags | 00 | Mode clair |
+| Adresse | 00 00 00 00 00 | Champ adresse |
+| Type | 01 | Requête |
+| Données | 4D 01 | Lecture de l'état |
+| Checksum | 59 | Somme additive |
+
+En session active, le logiciel utilise le flag 80 et le XOR du protocole.
+
+Exemple de télémétrie réellement observée : sonde de dégivrage 86 00 (little-endian), soit 134 / 10 − 38 = −24,6 °C.
 
 ## Home Assistant — lave-linge
 
@@ -70,7 +82,13 @@ Captures du congélateur H3F-320WSAAU1 en fonctionnement, ESPHome 2026.12.2, ver
 
 ![Surveillance E++, compteurs et signal Wi-Fi](home-assistant-congelateur-03.webp)
 
-Lors de cette capture : consigne −18 °C, température réelle −18,4 °C, compresseur à 40 Hz, temps de réponse E++ 67 ms. Aucune erreur de checksum, de trame ou perte de communication enregistrée depuis le démarrage (4 min environ).
+| Valeur relevée | Mesure |
+| --- | --- |
+| Température de consigne | −18 °C |
+| Température réelle du congélateur | −18,4 °C |
+| Fréquence du compresseur | 40 Hz |
+| Temps de réponse E++ | 67 ms |
+| Erreurs de checksum, erreurs de trame et pertes de communication | 0 depuis le démarrage (environ 4 min) |
 
 
 ## Journaux ESPHome — lave-linge en fonctionnement
@@ -92,4 +110,15 @@ Captures du 21/12/2026, programme Mixte, consigne 30 °C, sans séchage (version
 
 ![État des communications CN2/CN6 et couverture énergétique](home-assistant-lave-linge-cycle-04.png)
 
-La pesée a entraîné un ajustement de la durée prévue du cycle de 73 à 63 min et du lavage de 35 à 25 min. Pendant la chauffe, la puissance estimée atteint 2 103 W. La température de l’eau est de 21 °C, le tambour tourne à 46 tr/min et le hublot est verrouillé. Les deux bus sont actifs. À cet instant, le calcul énergétique couvre 99,6 % de la durée du cycle observée. Il s’agit du taux de couverture du calcul, pas de sa précision.
+| Paramètre | Valeur observée |
+| --- | --- |
+| Durée prévue du cycle après pesée | 73 → 63 min |
+| Durée prévue du lavage après pesée | 35 → 25 min |
+| Puissance estimée pendant la chauffe | 2 103 W |
+| Température de l'eau | 21 °C |
+| Vitesse du tambour | 46 tr/min |
+| Hublot | Verrouillé |
+| Communication | CN2 et CN6 actifs |
+| Couverture du calcul énergétique | 99,6 % |
+
+La couverture représente la part de la durée observée du cycle prise en compte dans le calcul énergétique, pas sa précision.
