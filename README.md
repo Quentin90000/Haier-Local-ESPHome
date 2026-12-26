@@ -22,11 +22,11 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 
 **Lave-linge HWD100-B14979-FR**
 
-![Suivi du cycle de lavage](captures/home-assistant-lave-linge-cycle-01.png)
+![Suivi du cycle de lavage](https://raw.githubusercontent.com/Quentin90000/Haier-Local-ESPHome/main/captures/home-assistant-lave-linge-cycle-01.png)
 
 **Congélateur H3F-320WSAAU1**
 
-![Commandes et état du congélateur](captures/home-assistant-congelateur-01.webp)
+![Commandes et état du congélateur](https://raw.githubusercontent.com/Quentin90000/Haier-Local-ESPHome/main/captures/home-assistant-congelateur-01.webp)
 
 D’autres vues et les journaux ESPHome sont disponibles dans [les captures](captures/README.md).
 
