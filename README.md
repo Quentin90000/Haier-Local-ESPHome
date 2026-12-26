@@ -18,18 +18,6 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 - Carte électronique expérimentale : PCB en cours de fabrication.
 - [Exemples de trames et captures Home Assistant](captures/README.md).
 
-## Aperçu dans Home Assistant
-
-**Lave-linge HWD100-B14979-FR**
-
-![Suivi du cycle de lavage](https://raw.githubusercontent.com/Quentin90000/Haier-Local-ESPHome/main/captures/home-assistant-lave-linge-cycle-01.png)
-
-**Congélateur H3F-320WSAAU1**
-
-![Commandes et état du congélateur](https://raw.githubusercontent.com/Quentin90000/Haier-Local-ESPHome/main/captures/home-assistant-congelateur-01.webp)
-
-D’autres vues et les journaux ESPHome sont disponibles dans [les captures](captures/README.md).
-
 ## HWD100-B14979-FR — lave-linge séchant
 
 | Identification | Référence |
