@@ -73,13 +73,11 @@ Le congélateur était déjà connecté à l’origine. J’ai uniquement reflas
 
 La régulation du compresseur reste assurée par le contrôleur d'origine.
 
-## Carte électronique expérimentale
+## PCB "Test"
 
 **Non approuvé - En cours de test**
 
-Une carte dédiée au projet est en cours de fabrication. Le PCB est actuellement en commande et son fonctionnement n’a pas encore été vérifié sur un exemplaire assemblé. La conception est donc expérimentale et ne doit pas être considérée comme validée.
-
-Une éventuelle adaptation à un ESP32, avec les adaptations nécessaires des alimentations et des niveaux logiques, pourra être étudiée après les premiers essais.
+Un PCB dédié au projet est en cours de fabrication. Il est actuellement en commande et son fonctionnement n’a pas encore été vérifié sur un exemplaire assemblé. La conception est donc expérimentale et ne doit pas être considérée comme validée.
 
 ## Matériel de programmation
 
