@@ -4,28 +4,29 @@
 
 ## Présentation
 
-## Présentation
+Ce PCB a été conçu dans le but de finaliser proprement le projet [Haier ESPHome](https://github.com/Quentin90000/Haier-Local-ESPHome), en remplaçant le montage provisoire sur breadboard avec les fils volants par une carte dédiée, plus propre et plus fiable.
 
-Ce PCB a été conçu dans le but de finaliser proprement le projet Haier ESPHome, en remplaçant le montage provisoire sur breadboard avec les fils volants par une carte dédiée, plus propre et plus fiable.
+La conception privilégie l'utilisation de composants traversants, afin de faciliter le montage, les éventuelles modifications, l'accessibilité et la maintenance.
 
-La conception privilégie l'utilisation de composants traversants, afin de faciliter le montage, les éventuelles modifications, l’accessibilité à tous et la maintenance.
 ## Schéma électronique
 
-![Schéma électronique](Schéma%20Haier%20ESPHome.PNG)
+[![Schéma électronique](Schéma%20Haier%20ESPHome.PNG)](Schéma%20Haier%20ESPHome.PNG)
 
 ## Circuit imprimé
 
-![Aperçu du PCB](PCB%20Haier%20ESPHome.webp)
+[![Aperçu du PCB](PCB%20Haier%20ESPHome.PNG)](PCB%20Haier%20ESPHome.PNG)
+
+*Capture d'écran de la conception du circuit imprimé. Le PCB définitif est actuellement en fabrication.*
 
 ## Matériel et composants
 
-À venir après validations des premiers essais.
+À venir après validation des premiers essais.
 
 ## État du projet
 
 Le PCB est actuellement en fabrication. Son fonctionnement n'a pas encore été vérifié sur un exemplaire assemblé.
 
-Rendez-vous en 2027 !
+**Rendez-vous en 2027 !**
 
 **Non approuvé – En cours de test**
 
