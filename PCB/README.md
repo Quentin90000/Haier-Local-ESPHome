@@ -4,7 +4,7 @@
 
 ## Présentation
 
-Ce PCB a été conçu dans le but de finaliser proprement le projet [Haier ESPHome](https://github.com/Quentin90000/Haier-Local-ESPHome), en remplaçant le montage provisoire sur breadboard avec les fils volants par une carte dédiée, plus propre et plus fiable.
+Ce PCB a été conçu dans le but de finaliser proprement le projet Haier ESPHome, en remplaçant le montage provisoire sur breadboard avec des fils volants par une carte dédiée, plus propre et plus fiable. Il intègre également un portage vers un ESP32 afin de rendre le projet plus accessible et plus facile à reproduire.
 
 La conception privilégie l'utilisation de composants traversants, afin de faciliter le montage, les éventuelles modifications, l'accessibilité et la maintenance.
 
