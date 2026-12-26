@@ -77,7 +77,7 @@ La régulation du compresseur reste assurée par le contrôleur d'origine.
 
 **Non approuvé - En cours de test**
 
-Un PCB dédié au projet est en cours de fabrication. Il est actuellement en commande et son fonctionnement n’a pas encore été vérifié sur un exemplaire assemblé. La conception est donc expérimentale et ne doit pas être considérée comme validée.
+Un PCB dédié au projet est en cours de fabrication avec un portage vers un ESP32. Il est actuellement en commande et son fonctionnement n’a pas encore été vérifié sur un exemplaire assemblé. La conception est donc expérimentale et ne doit pas être considérée comme validée.
 
 [Voir le dossier PCB](PCB/README.md).
 
