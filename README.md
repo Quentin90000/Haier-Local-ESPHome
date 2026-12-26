@@ -15,6 +15,7 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 - [Protocoles](PROTOCOLES.md) : structure des trames, registres, offsets, conversions et exemples.
 - [Programmation des modules](FLASH.md) : accès ROM, sauvegarde, flash.
 - [Photographies des cartes](photos/README.md).
+- Carte électronique expérimentale : PCB en cours de fabrication.
 - [Exemples de trames et captures Home Assistant](captures/README.md).
 
 ## HWD100-B14979-FR — lave-linge séchant
@@ -71,6 +72,14 @@ Le congélateur était déjà connecté à l’origine. J’ai uniquement reflas
 | Diagnostic | Surveillance des communications E++ |
 
 La régulation du compresseur reste assurée par le contrôleur d'origine.
+
+## Carte électronique expérimentale
+
+**Non approuvé - En cours de test**
+
+Une carte dédiée au projet est en cours de fabrication. Le PCB est actuellement en commande et son fonctionnement n’a pas encore été vérifié sur un exemplaire assemblé. La conception est donc expérimentale et ne doit pas être considérée comme validée.
+
+Une éventuelle adaptation à un ESP32, avec les adaptations nécessaires des alimentations et des niveaux logiques, pourra être étudiée après les premiers essais.
 
 ## Matériel de programmation
 
