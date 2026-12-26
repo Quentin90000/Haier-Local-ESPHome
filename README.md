@@ -15,7 +15,7 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 - [Protocoles](PROTOCOLES.md) : structure des trames, registres, offsets, conversions et exemples.
 - [Programmation des modules](FLASH.md) : accès ROM, sauvegarde, flash.
 - [Photographies des cartes](photos/README.md).
-- Carte électronique expérimentale : PCB en cours de fabrication.
+- [PCB expérimental](PCB/README.md) : PCB en cours de fabrication.
 - [Exemples de trames et captures Home Assistant](captures/README.md).
 
 ## HWD100-B14979-FR — lave-linge séchant
@@ -78,6 +78,8 @@ La régulation du compresseur reste assurée par le contrôleur d'origine.
 **Non approuvé - En cours de test**
 
 Un PCB dédié au projet est en cours de fabrication. Il est actuellement en commande et son fonctionnement n’a pas encore été vérifié sur un exemplaire assemblé. La conception est donc expérimentale et ne doit pas être considérée comme validée.
+
+[Voir le dossier PCB](PCB/README.md).
 
 ## Matériel de programmation
 
