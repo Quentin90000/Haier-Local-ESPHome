@@ -29,7 +29,7 @@ Rétro-ingénierie des interfaces série de deux appareils Haier et intégration
 | Version affichée | 2603 |
 | Module ajouté | HEWRQU1 — RTL8710BN, Flash 2 Mio |
 
-J’ai récupéré le HEWRQU1 d’une climatisation Thermor Nagano que j’avais passée en local avec un ESP8266. Ses deux UART permettent d’écouter CN2 et CN6, et le module est alimenté directement par le 5 V de CN6. Les fils du faisceau sont soudés sur les vias de la carte. CN7 est précâblé, mais je ne l’utilise pas encore.
+J’ai récupéré le HEWRQU1 d’une climatisation Thermor Nagano que j’avais passée en local avec un ESP8266. Ses deux UART permettent d’écouter CN2 et CN6, et le module est alimenté directement par le 5 V de CN6. Les fils du câble sont soudés sur les vias de la carte. CN7 est précâblé, mais je ne l’utilise pas encore.
 
 | Bus | GPIO RX | Débit (bauds) | Format | Adaptation |
 | --- | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ Certaines options sont reconnues en comparant les durées et les réglages trans
 
 La version publique 1.0.0 reprend la V13.1.1 de développement : mêmes échanges E++, commandes et surveillance, avec des entités de diagnostic simplifiées. L’uptime est affiché en mois de 30 jours et la dernière version du firmware est mémorisée pour reconnaître les changements de version.
 
-Le congélateur était déjà connecté à l’origine. J’ai uniquement reflashé son module Wi-Fi MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Il se trouve sous le cache de la charnière supérieure, fixé par deux vis cruciformes. Son antenne Wi-Fi est intégrée directement au PCB. Le faisceau et la carte frigorifique d’origine sont conservés.
+Le congélateur était déjà connecté à l’origine. J’ai uniquement reflashé son module Wi-Fi MK-QTWIFI-12 (RTL8710BN, Flash 2 Mio), PCB HAIER_UPlug_8710BN 6V1. Il se trouve sous le cache de la charnière supérieure, fixé par deux vis cruciformes. Son antenne Wi-Fi est intégrée directement au PCB. L'intégrité du congélateur reste ainsi conservée.
 
 | Protocole | RX | TX | Débit (bauds) | Format |
 | --- | --- | --- | --- | --- |
@@ -104,8 +104,6 @@ Voir le [guide de programmation](FLASH.md) pour le montage.
 1. Préparer le fork et son correctif en suivant [FLASH.md](FLASH.md#compilation-et-image-esphome).
 2. Configurer les secrets, puis compiler le YAML correspondant à l'appareil.
 3. Sauvegarder le firmware d'origine avant de programmer le module (voir [FLASH.md](FLASH.md)).
-
-Les fichiers intermédiaires historiques du flash du congélateur restent à publier.
 
 ## Rétro-ingénierie
 
